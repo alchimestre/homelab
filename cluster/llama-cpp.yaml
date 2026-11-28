@@ -1,0 +1,58 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: llama-cpp
+spec:
+  # Recreate: a rolling update would wait forever for the GPU the old pod still holds.
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app: llama-cpp
+  template:
+    metadata:
+      labels:
+        app: llama-cpp
+    spec:
+      containers:
+        - name: llama-server
+          image: ghcr.io/ggml-org/llama.cpp:server-cuda-v1.1.0
+          args:
+            - --hf-repo
+            - "{{ llama_model }}"
+            # Without --ctx-size the server reserves the model's full context, which can exceed the GPU memory.
+            - --ctx-size
+            - "{{ llama_context_tokens | int }}"
+          env:
+            - name: LLAMA_CACHE
+              value: /models
+          ports:
+            - containerPort: 8080
+          readinessProbe:
+            httpGet:
+              path: /health
+              port: 8080
+          resources:
+            limits:
+              nvidia.com/gpu: 1
+          volumeMounts:
+            - name: models
+              mountPath: /models
+      volumes:
+        - name: models
+          # Fixed path on the data disk, so models survive a reinstall.
+          hostPath:
+            path: /var/lib/rancher/k3s/storage/llama-cpp
+            type: DirectoryOrCreate
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: llama-cpp
+spec:
+  # LoadBalancer: k3s ServiceLB publishes the port on the server's own address.
+  type: LoadBalancer
+  selector:
+    app: llama-cpp
+  ports:
+    - port: 8080

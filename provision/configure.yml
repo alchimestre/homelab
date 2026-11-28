@@ -7,7 +7,7 @@
     kubeconfig_mode: "0600"
     gpu_ready_retries: 60
     gpu_ready_delay_seconds: 30
-    ollama_rollout_timeout_seconds: 600
+    llama_rollout_timeout_seconds: 1800
   tasks:
     - name: Check the time-slicing share count
       ansible.builtin.assert:
@@ -115,17 +115,17 @@
       retries: "{{ gpu_ready_retries }}"
       delay: "{{ gpu_ready_delay_seconds }}"
 
-    - name: Wait for Ollama
+    - name: Wait for llama.cpp to download and load the model
       ansible.builtin.command:
-        cmd: k3s kubectl rollout status deployment/ollama --timeout={{ ollama_rollout_timeout_seconds }}s
+        cmd: k3s kubectl rollout status deployment/llama-cpp --timeout={{ llama_rollout_timeout_seconds }}s
       changed_when: false
 
-    - name: Check that Ollama sees the GPU
+    - name: Check that llama.cpp sees the GPU
       ansible.builtin.command:
-        cmd: k3s kubectl exec deployment/ollama -- nvidia-smi --query-gpu=name --format=csv,noheader
-      register: ollama_gpu
+        cmd: k3s kubectl exec deployment/llama-cpp -- nvidia-smi --query-gpu=name --format=csv,noheader
+      register: llama_gpu
       changed_when: false
 
     - name: Report the GPU
       ansible.builtin.debug:
-        msg: "Ollama runs on {{ ollama_gpu.stdout }}; the node offers {{ schedulable_gpus.stdout }} GPU share(s)"
+        msg: "llama.cpp runs on {{ llama_gpu.stdout }}; the node offers {{ schedulable_gpus.stdout }} GPU share(s)"
