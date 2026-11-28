@@ -10,6 +10,7 @@ WAKE_ON_LAN_PORT=9
 DNSMASQ_STARTUP_SECONDS=2
 K3S_VERSION=v1.37.2+k3s1
 INSTALL_DISK=${INSTALL_DISK:-/dev/nvme0n1}
+DATA_DISK=${DATA_DISK:-/dev/sda}
 SERVER_HOSTNAME=${SERVER_HOSTNAME:-gpu-server}
 SERVER_USER=${SERVER_USER:-ubuntu}
 SSH_PUBLIC_KEY_FILE=${SSH_PUBLIC_KEY_FILE:-$HOME/.ssh/id_ed25519.pub}
@@ -100,7 +101,13 @@ autoinstall:
         ssh_authorized_keys:
           - $(cat "$SSH_PUBLIC_KEY_FILE")
     runcmd:
-      - curl -sfL https://get.k3s.io | INSTALL_K3S_VERSION=$K3S_VERSION sh -
+      - |
+        blkid -L k3s-storage || {
+          [ "\$(lsblk -dno TRAN $DATA_DISK)" = sata ] && mkfs.ext4 -F -L k3s-storage $DATA_DISK
+        }
+      - mkdir -p /var/lib/rancher/k3s/storage
+      - echo 'LABEL=k3s-storage /var/lib/rancher/k3s/storage ext4 defaults,nofail 0 2' >> /etc/fstab
+      - mount /var/lib/rancher/k3s/storage && curl -sfL https://get.k3s.io | INSTALL_K3S_VERSION=$K3S_VERSION sh -
   # poweroff, not reboot: a reboot with network boot first would reinstall in a loop.
   shutdown: poweroff
 EOF
