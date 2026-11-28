@@ -26,6 +26,8 @@ spec:
           env:
             - name: LLAMA_CACHE
               value: /models
+            - name: LLAMA_API_KEY
+              value: "{{ llama_api_key }}"
           ports:
             - containerPort: 8080
           readinessProbe:

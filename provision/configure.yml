@@ -8,6 +8,9 @@
     gpu_ready_retries: 60
     gpu_ready_delay_seconds: 30
     llama_rollout_timeout_seconds: 1800
+    llama_api_key_file: "{{ playbook_dir }}/../llama-api-key"
+    llama_api_key_length: 32
+    llama_api_key: "{{ lookup('ansible.builtin.password', llama_api_key_file, length=llama_api_key_length, chars=['ascii_letters', 'digits']) }}"
   tasks:
     - name: Check the time-slicing share count
       ansible.builtin.assert:
@@ -128,4 +131,4 @@
 
     - name: Report the GPU
       ansible.builtin.debug:
-        msg: "llama.cpp runs on {{ llama_gpu.stdout }}; the node offers {{ schedulable_gpus.stdout }} GPU share(s)"
+        msg: "llama.cpp runs on {{ llama_gpu.stdout }}; the node offers {{ schedulable_gpus.stdout }} GPU share(s); its API key is in {{ llama_api_key_file | realpath }}"
