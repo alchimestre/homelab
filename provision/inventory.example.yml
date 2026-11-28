@@ -1,0 +1,6 @@
+server:
+  hosts:
+    gpu-server:
+      ansible_user: ubuntu
+      ansible_ssh_common_args: -o StrictHostKeyChecking=accept-new
+      mac_address: aa:bb:cc:dd:ee:ff

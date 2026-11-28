@@ -1,0 +1,30 @@
+#cloud-config
+autoinstall:
+  version: 1
+  network:
+    version: 2
+    ethernets:
+      lan:
+        match:
+          macaddress: "{{ mac_address }}"
+        dhcp4: true
+        wakeonlan: true
+  storage:
+    layout:
+      name: direct
+      match:
+        path: {{ install_disk }}
+  ssh:
+    install-server: true
+    allow-pw: false
+  user-data:
+    hostname: {{ inventory_hostname }}
+    users:
+      - name: {{ ansible_user }}
+        groups: sudo
+        shell: /bin/bash
+        sudo: ALL=(ALL) NOPASSWD:ALL
+        ssh_authorized_keys:
+          - {{ lookup('file', ssh_public_key_file) }}
+    phone_home:
+      url: {{ boot_server_url }}/installed

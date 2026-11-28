@@ -1,29 +1,30 @@
 # Homelab GPU server
 
-Unattended PXE install of a single-node k3s server with an NVIDIA GPU, and the manifests that run on it. Commands run from a Mac on the same wired network as the server.
+Ansible playbooks that install a single-node k3s server with an NVIDIA GPU over PXE, and the manifests that run on it. Commands run from a Mac on the same wired network as the server.
 
 ## Files
 
 | Path | Purpose |
 |---|---|
-| `provision/pxe.sh` | Wakes the server and serves an unattended Ubuntu Server 24.04 install that ends with k3s running |
+| `provision/install.yml` | Wakes the server and installs Ubuntu Server 24.04 unattended; erases the install disk |
+| `provision/configure.yml` | Mounts the data disk, installs k3s, saves `kubeconfig`; safe to rerun |
+| `provision/group_vars/all.yml` | Settings shared by both playbooks |
+| `provision/inventory.example.yml` | Template for the untracked `provision/inventory.yml` |
 | `cluster/gpu-operator.yaml` | NVIDIA GPU Operator and an opt-in time-slicing config (2 shares per GPU) |
 | `cluster/gpu-smoke-test.yaml` | Pod that runs `nvidia-smi` on one GPU |
 | `cluster/ollama.yaml` | Ollama with one GPU; models stored on the data disk |
-| `Brewfile` | Tools the steps below need; `python3` is also required |
+| `Brewfile` | Tools the steps below need |
 
 ## Settings
 
-Environment variables read by `provision/pxe.sh`.
-
-| Variable | Default | Meaning |
-|---|---|---|
-| `INSTALL_DISK` | `/dev/nvme0n1` | Disk erased and installed to on every run |
-| `DATA_DISK` | `/dev/sda` | SATA disk formatted on the first install, reused afterwards |
-| `SERVER_HOSTNAME` | `gpu-server` | Hostname of the server |
-| `SERVER_USER` | `ubuntu` | Login user, key-only SSH, passwordless sudo |
-| `SSH_PUBLIC_KEY_FILE` | `$HOME/.ssh/id_ed25519.pub` | Public key authorised for `SERVER_USER` |
-| `INTERFACE` | interface of the default route | Mac network interface that serves the install |
+| Variable | File | Default | Meaning |
+|---|---|---|---|
+| host name | `provision/inventory.yml` | `gpu-server` | Hostname of the server; must resolve on the network, or add `ansible_host` with its IP address |
+| `mac_address` | `provision/inventory.yml` | none | Ethernet MAC address of the server, lowercase |
+| `ansible_user` | `provision/inventory.yml` | `ubuntu` | Login user, key-only SSH, passwordless sudo |
+| `install_disk` | `provision/group_vars/all.yml` | `/dev/nvme0n1` | Disk erased by every install |
+| `data_disk` | `provision/group_vars/all.yml` | `/dev/sda` | SATA disk formatted once, reused afterwards |
+| `ssh_public_key_file` | `provision/group_vars/all.yml` | `$HOME/.ssh/id_ed25519.pub` | Public key authorised for `ansible_user` |
 
 ## Firmware setup (once, at the server)
 
@@ -41,31 +42,31 @@ Environment variables read by `provision/pxe.sh`.
    brew bundle
    ```
 
-2. Power the server off if it is running.
+2. Create the inventory, then set `mac_address` in it.
+
+   ```
+   cp provision/inventory.example.yml provision/inventory.yml
+   ```
+
+3. Power the server off if it is running.
 
    ```
    ssh ubuntu@gpu-server sudo poweroff
    ```
 
-3. Start the install with the server's MAC address in lowercase.
+4. Install Ubuntu; the playbook returns when the installed system has booted.
 
    ```
-   provision/pxe.sh aa:bb:cc:dd:ee:ff
+   ansible-playbook provision/install.yml --ask-become-pass
    ```
 
-4. When the server powers itself off, stop the script with Ctrl-C.
-5. Wake the server; it boots from disk and installs k3s on first boot.
+5. Configure the server.
 
    ```
-   wakeonlan aa:bb:cc:dd:ee:ff
-   ```
-6. Fetch the cluster credentials.
-
-   ```
-   ssh ubuntu@gpu-server sudo cat /etc/rancher/k3s/k3s.yaml | sed 's/127.0.0.1/gpu-server/' > kubeconfig
+   ansible-playbook provision/configure.yml
    ```
 
-7. Point `kubectl` at the cluster.
+6. Point `kubectl` at the cluster.
 
    ```
    export KUBECONFIG=$PWD/kubeconfig
@@ -135,14 +136,14 @@ Environment variables read by `provision/pxe.sh`.
 
 ## Limits
 
-- `provision/pxe.sh` erases `INSTALL_DISK` on every run and erases `DATA_DISK` on the first run.
-- `provision/pxe.sh` answers only the MAC address it is given; every other machine on the network is ignored.
-- `DATA_DISK` is formatted only when it is a SATA device with no filesystem labelled `k3s-storage`.
-- k3s is not installed when the data disk cannot be mounted; the reason is in `/var/log/cloud-init-output.log` on the server.
+- `provision/install.yml` erases `install_disk` on every run.
+- `provision/install.yml` answers only `mac_address`; every other machine on the network is ignored.
+- If `provision/install.yml` is interrupted, stop its boot server with `sudo pkill dnsmasq`; while it runs, the server reinstalls on every network boot.
+- `provision/configure.yml` formats `data_disk` only when no filesystem is labelled `k3s-storage`, and fails when `data_disk` is not a SATA device.
 - To force a fresh format of the data disk, rename its label first with `sudo e2label /dev/sda old`.
 - Only the Ollama model folder is reused after a reinstall; other volumes keep their files on the data disk but are not reattached.
 - The server must be powered off before a reinstall; a hung server needs its power button held.
 - Without time-slicing, one pod holds the GPU at a time.
 - Time-slicing does not isolate GPU memory; two pods share the same 8 GB.
 - Ollama has no authentication and is reachable only through `kubectl`.
-- Do not commit `kubeconfig`; it holds cluster admin credentials.
+- Do not commit `kubeconfig` or `provision/inventory.yml`.

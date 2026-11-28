@@ -1,0 +1,71 @@
+- name: Configure the GPU server
+  hosts: server
+  become: true
+  vars:
+    k3s_installer: /usr/local/bin/k3s-install.sh
+    kubeconfig: "{{ playbook_dir }}/../kubeconfig"
+    kubeconfig_mode: "0600"
+  tasks:
+    - name: Look for an existing data filesystem
+      ansible.builtin.command:
+        cmd: blkid -L {{ data_disk_label }}
+      register: data_filesystem
+      changed_when: false
+      failed_when: false
+
+    - name: Format the data disk
+      when: data_filesystem.rc != 0
+      block:
+        - name: Read the data disk transport
+          ansible.builtin.command:
+            cmd: lsblk -dno TRAN {{ data_disk }}
+          register: data_disk_transport
+          changed_when: false
+
+        - name: Refuse to format a disk that is not SATA
+          ansible.builtin.assert:
+            that: data_disk_transport.stdout == 'sata'
+            fail_msg: "{{ data_disk }} is not a SATA disk; set data_disk."
+
+        - name: Create the data filesystem
+          ansible.builtin.command:
+            cmd: mkfs.ext4 -F -L {{ data_disk_label }} {{ data_disk }}
+          changed_when: true
+
+    - name: Mount the data disk
+      ansible.posix.mount:
+        src: LABEL={{ data_disk_label }}
+        path: "{{ data_disk_mount }}"
+        fstype: ext4
+        opts: defaults,nofail
+        state: mounted
+
+    - name: Download the k3s installer
+      ansible.builtin.get_url:
+        url: https://get.k3s.io
+        dest: "{{ k3s_installer }}"
+        mode: "0755"
+
+    - name: Install k3s
+      ansible.builtin.command:
+        cmd: "{{ k3s_installer }}"
+        creates: /usr/local/bin/k3s
+      environment:
+        INSTALL_K3S_VERSION: "{{ k3s_version }}"
+
+    - name: Wait for the cluster credentials
+      ansible.builtin.wait_for:
+        path: /etc/rancher/k3s/k3s.yaml
+
+    - name: Read the cluster credentials
+      ansible.builtin.slurp:
+        src: /etc/rancher/k3s/k3s.yaml
+      register: k3s_credentials
+
+    - name: Save the cluster credentials locally
+      ansible.builtin.copy:
+        content: "{{ k3s_credentials.content | b64decode | replace('127.0.0.1', inventory_hostname) }}"
+        dest: "{{ kubeconfig }}"
+        mode: "{{ kubeconfig_mode }}"
+      delegate_to: localhost
+      become: false

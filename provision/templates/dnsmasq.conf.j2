@@ -1,0 +1,12 @@
+port=0
+interface={{ ansible_default_ipv4.interface }}
+dhcp-range={{ ansible_default_ipv4.address }},proxy
+dhcp-host={{ mac_address }},set:target
+# dhcp-ignore is what keeps every other machine on the network from being wiped.
+dhcp-ignore=tag:!target
+pxe-service=x86-64_EFI,iPXE,ipxe.efi
+enable-tftp
+tftp-root={{ cache_dir }}
+# root: the default unprivileged user cannot read a cache directory under a home directory.
+user=root
+pid-file={{ dnsmasq_pid_file }}

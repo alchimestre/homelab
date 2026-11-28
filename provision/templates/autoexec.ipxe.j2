@@ -1,0 +1,5 @@
+#!ipxe
+dhcp
+kernel {{ boot_server_url }}/casper/vmlinuz initrd=initrd ip=dhcp url={{ boot_server_url }}/{{ ubuntu_iso }} autoinstall ds=nocloud-net;s={{ boot_server_url }}/ cloud-config-url=/dev/null
+initrd {{ boot_server_url }}/casper/initrd
+boot

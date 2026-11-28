@@ -1,0 +1,16 @@
+ubuntu_iso: ubuntu-24.04.5-live-server-amd64.iso
+ubuntu_iso_url: "https://releases.ubuntu.com/24.04/{{ ubuntu_iso }}"
+ubuntu_iso_sha256: 97f3d7ffb032c3eb3b23d2c8be9cc76e60c2c1f2c0146ba5ba9fe01cafae0fd8
+ipxe_url: https://boot.ipxe.org/x86_64-efi/ipxe.efi
+k3s_version: v1.37.2+k3s1
+
+install_disk: /dev/nvme0n1
+data_disk: /dev/sda
+data_disk_label: k3s-storage
+data_disk_mount: /var/lib/rancher/k3s/storage
+ssh_public_key_file: "{{ lookup('env', 'HOME') }}/.ssh/id_ed25519.pub"
+
+http_port: 8080
+network_boot_timeout_seconds: 600
+install_timeout_seconds: 3600
+cache_dir: "{{ playbook_dir }}/.cache"

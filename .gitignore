@@ -1,2 +1,3 @@
 provision/.cache/
+provision/inventory.yml
 kubeconfig
