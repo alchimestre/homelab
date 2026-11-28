@@ -7,12 +7,11 @@ Ansible playbooks that install a single-node k3s server with an NVIDIA GPU over 
 | Path | Purpose |
 |---|---|
 | `provision/install.yml` | Wakes the server and installs Ubuntu Server 24.04 unattended; erases the install disk |
-| `provision/configure.yml` | Mounts the data disk, installs k3s, saves `kubeconfig`; safe to rerun |
+| `provision/configure.yml` | Mounts the data disk, installs k3s, deploys `cluster/`, checks that Ollama sees the GPU, saves `kubeconfig`; safe to rerun |
 | `provision/group_vars/all.yml` | Settings shared by both playbooks |
 | `provision/inventory.example.yml` | Template for the untracked `provision/inventory.yml` |
-| `cluster/gpu-operator.yaml` | NVIDIA GPU Operator and an opt-in time-slicing config (2 shares per GPU) |
-| `cluster/gpu-smoke-test.yaml` | Pod that runs `nvidia-smi` on one GPU |
-| `cluster/ollama.yaml` | Ollama with one GPU; models stored on the data disk |
+| `cluster/gpu-operator.yaml` | NVIDIA GPU Operator and an opt-in time-slicing config (2 shares per GPU); deployed by `provision/configure.yml` |
+| `cluster/ollama.yaml` | Ollama with one GPU; models stored on the data disk; deployed by `provision/configure.yml` |
 | `Brewfile` | Tools the steps below need |
 
 ## Settings
@@ -60,7 +59,7 @@ Ansible playbooks that install a single-node k3s server with an NVIDIA GPU over 
    ansible-playbook provision/install.yml --ask-become-pass
    ```
 
-5. Configure the server.
+5. Configure the server and deploy the workloads; rerun it after changing a file in `cluster/`.
 
    ```
    ansible-playbook provision/configure.yml
@@ -72,67 +71,31 @@ Ansible playbooks that install a single-node k3s server with an NVIDIA GPU over 
    export KUBECONFIG=$PWD/kubeconfig
    ```
 
-## Deploy GPU workloads
+## Use the GPU
 
-1. Install the GPU Operator.
-
-   ```
-   kubectl apply -f cluster/gpu-operator.yaml
-   ```
-
-2. Wait until every pod is `Running` or `Completed`.
-
-   ```
-   kubectl get pods -n gpu-operator
-   ```
-
-3. Run the smoke test.
-
-   ```
-   kubectl apply -f cluster/gpu-smoke-test.yaml
-   ```
-
-4. Check that the log lists the GPU.
-
-   ```
-   kubectl logs gpu-smoke-test
-   ```
-
-5. Delete the smoke test to free the GPU.
-
-   ```
-   kubectl delete -f cluster/gpu-smoke-test.yaml
-   ```
-
-6. Deploy Ollama.
-
-   ```
-   kubectl apply -f cluster/ollama.yaml
-   ```
-
-7. Chat with a model.
+1. Chat with a model.
 
    ```
    kubectl exec -it deploy/ollama -- ollama run llama3.1:8b
    ```
 
-8. Check that the model runs on the GPU.
+2. Check that the model runs on the GPU.
 
    ```
    kubectl exec deploy/ollama -- ollama ps
    ```
 
-9. To call the Ollama API at `http://localhost:11434`, forward its port.
+3. To call the Ollama API at `http://localhost:11434`, forward its port.
 
    ```
    kubectl port-forward deploy/ollama 11434
    ```
 
-10. To share the GPU between 2 pods, enable time-slicing on the node.
+4. To share the GPU between 2 pods, enable time-slicing on the node.
 
-    ```
-    kubectl label node gpu-server nvidia.com/device-plugin.config=time-sliced
-    ```
+   ```
+   kubectl label node gpu-server nvidia.com/device-plugin.config=time-sliced
+   ```
 
 ## Limits
 

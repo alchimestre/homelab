@@ -5,6 +5,9 @@
     k3s_installer: /usr/local/bin/k3s-install.sh
     kubeconfig: "{{ playbook_dir }}/../kubeconfig"
     kubeconfig_mode: "0600"
+    gpu_ready_retries: 60
+    gpu_ready_delay_seconds: 30
+    ollama_rollout_timeout_seconds: 600
   tasks:
     - name: Look for an existing data filesystem
       ansible.builtin.command:
@@ -69,3 +72,39 @@
         mode: "{{ kubeconfig_mode }}"
       delegate_to: localhost
       become: false
+
+    - name: Deploy the cluster manifests
+      ansible.builtin.copy:
+        src: "{{ playbook_dir }}/../cluster/"
+        dest: /var/lib/rancher/k3s/server/manifests/
+        mode: "0600"
+
+    - name: Wait for the GPU to be schedulable
+      ansible.builtin.command:
+        argv:
+          - k3s
+          - kubectl
+          - get
+          - nodes
+          - -o
+          - jsonpath={.items[*].status.allocatable.nvidia\.com/gpu}
+      register: schedulable_gpus
+      changed_when: false
+      until: schedulable_gpus.stdout | int > 0
+      retries: "{{ gpu_ready_retries }}"
+      delay: "{{ gpu_ready_delay_seconds }}"
+
+    - name: Wait for Ollama
+      ansible.builtin.command:
+        cmd: k3s kubectl rollout status deployment/ollama --timeout={{ ollama_rollout_timeout_seconds }}s
+      changed_when: false
+
+    - name: Check that Ollama sees the GPU
+      ansible.builtin.command:
+        cmd: k3s kubectl exec deployment/ollama -- nvidia-smi --query-gpu=name --format=csv,noheader
+      register: ollama_gpu
+      changed_when: false
+
+    - name: Report the GPU
+      ansible.builtin.debug:
+        msg: "Ollama runs on {{ ollama_gpu.stdout }}"
