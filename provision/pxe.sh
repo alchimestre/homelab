@@ -8,6 +8,7 @@ IPXE_URL=https://boot.ipxe.org/x86_64-efi/ipxe.efi
 HTTP_PORT=8080
 WAKE_ON_LAN_PORT=9
 DNSMASQ_STARTUP_SECONDS=2
+K3S_VERSION=v1.37.2+k3s1
 INSTALL_DISK=${INSTALL_DISK:-/dev/nvme0n1}
 SERVER_HOSTNAME=${SERVER_HOSTNAME:-gpu-server}
 SERVER_USER=${SERVER_USER:-ubuntu}
@@ -98,6 +99,8 @@ autoinstall:
         sudo: ALL=(ALL) NOPASSWD:ALL
         ssh_authorized_keys:
           - $(cat "$SSH_PUBLIC_KEY_FILE")
+    runcmd:
+      - curl -sfL https://get.k3s.io | INSTALL_K3S_VERSION=$K3S_VERSION sh -
   # poweroff, not reboot: a reboot with network boot first would reinstall in a loop.
   shutdown: poweroff
 EOF
