@@ -6,7 +6,6 @@ UBUNTU_ISO_URL=https://releases.ubuntu.com/24.04/$UBUNTU_ISO
 UBUNTU_ISO_SHA256=97f3d7ffb032c3eb3b23d2c8be9cc76e60c2c1f2c0146ba5ba9fe01cafae0fd8
 IPXE_URL=https://boot.ipxe.org/x86_64-efi/ipxe.efi
 HTTP_PORT=8080
-WAKE_ON_LAN_PORT=9
 DNSMASQ_STARTUP_SECONDS=2
 K3S_VERSION=v1.37.2+k3s1
 INSTALL_DISK=${INSTALL_DISK:-/dev/nvme0n1}
@@ -31,7 +30,7 @@ main() {
   python3 -m http.server "$HTTP_PORT" --directory "$serve_dir" &
   trap 'kill %1' EXIT
   sudo -v
-  (sleep "$DNSMASQ_STARTUP_SECONDS" && send_magic_packet) &
+  (sleep "$DNSMASQ_STARTUP_SECONDS" && wakeonlan "$target_mac") &
   echo "Waking $target_mac and serving it from $base_url. It powers off when installed."
   # dhcp-ignore is what keeps every other machine on the LAN from being wiped.
   sudo dnsmasq --no-daemon --port=0 --interface="$interface" \
@@ -39,16 +38,6 @@ main() {
     --dhcp-host="$target_mac,set:target" --dhcp-ignore='tag:!target' \
     --pxe-service=x86-64_EFI,iPXE,ipxe.efi \
     --enable-tftp --tftp-root="$(cd "$serve_dir" && pwd)"
-}
-
-send_magic_packet() {
-  python3 - "$target_mac" "$WAKE_ON_LAN_PORT" <<'EOF'
-import socket, sys
-mac = bytes.fromhex(sys.argv[1].replace(":", ""))
-udp = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
-udp.setsockopt(socket.SOL_SOCKET, socket.SO_BROADCAST, 1)
-udp.sendto(b"\xff" * 6 + mac * 16, ("255.255.255.255", int(sys.argv[2])))
-EOF
 }
 
 fetch_boot_files() {

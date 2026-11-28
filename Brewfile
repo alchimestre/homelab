@@ -1,1 +1,2 @@
 brew "dnsmasq"
+brew "wakeonlan"
