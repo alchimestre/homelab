@@ -9,6 +9,7 @@ data_disk: /dev/sda
 data_disk_label: k3s-storage
 data_disk_mount: /var/lib/rancher/k3s/storage
 ssh_public_key_file: "{{ lookup('env', 'HOME') }}/.ssh/id_ed25519.pub"
+gpu_time_slicing: false
 
 http_port: 8080
 network_boot_timeout_seconds: 600

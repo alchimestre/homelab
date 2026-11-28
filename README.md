@@ -24,6 +24,7 @@ Ansible playbooks that install a single-node k3s server with an NVIDIA GPU over 
 | `install_disk` | `provision/group_vars/all.yml` | `/dev/nvme0n1` | Disk erased by every install |
 | `data_disk` | `provision/group_vars/all.yml` | `/dev/sda` | SATA disk formatted once, reused afterwards |
 | `ssh_public_key_file` | `provision/group_vars/all.yml` | `$HOME/.ssh/id_ed25519.pub` | Public key authorised for `ansible_user` |
+| `gpu_time_slicing` | `provision/group_vars/all.yml` | `false` | Share the GPU between 2 pods; rerun `provision/configure.yml` after changing it |
 
 ## Firmware setup (once, at the server)
 
@@ -89,12 +90,6 @@ Ansible playbooks that install a single-node k3s server with an NVIDIA GPU over 
 
    ```
    kubectl port-forward deploy/ollama 11434
-   ```
-
-4. To share the GPU between 2 pods, enable time-slicing on the node.
-
-   ```
-   kubectl label node gpu-server nvidia.com/device-plugin.config=time-sliced
    ```
 
 ## Limits

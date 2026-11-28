@@ -79,6 +79,15 @@
         dest: /var/lib/rancher/k3s/server/manifests/
         mode: "0600"
 
+    - name: Set GPU time-slicing
+      ansible.builtin.command:
+        # time-sliced is a key of the time-slicing ConfigMap in cluster/gpu-operator.yaml.
+        cmd: >-
+          k3s kubectl label nodes --all --overwrite
+          nvidia.com/device-plugin.config{{ gpu_time_slicing | bool | ternary('=time-sliced', '-') }}
+      register: time_slicing_label
+      changed_when: "'not labeled' not in time_slicing_label.stdout"
+
     - name: Wait for the GPU to be schedulable
       ansible.builtin.command:
         argv:
@@ -89,8 +98,10 @@
           - -o
           - jsonpath={.items[*].status.allocatable.nvidia\.com/gpu}
       register: schedulable_gpus
+      vars:
+        gpu_is_shared: "{{ schedulable_gpus.stdout | int > 1 }}"
       changed_when: false
-      until: schedulable_gpus.stdout | int > 0
+      until: schedulable_gpus.stdout | int > 0 and gpu_is_shared | bool == gpu_time_slicing | bool
       retries: "{{ gpu_ready_retries }}"
       delay: "{{ gpu_ready_delay_seconds }}"
 
@@ -107,4 +118,4 @@
 
     - name: Report the GPU
       ansible.builtin.debug:
-        msg: "Ollama runs on {{ ollama_gpu.stdout }}"
+        msg: "Ollama runs on {{ ollama_gpu.stdout }}; the node offers {{ schedulable_gpus.stdout }} GPU share(s)"
