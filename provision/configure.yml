@@ -10,6 +10,10 @@
     llama_rollout_timeout_seconds: 1800
     llama_api_key_file: "{{ playbook_dir }}/../llama-api-key"
     llama_api_key_length: 32
+    llama_tls_cert_file: "{{ playbook_dir }}/../llama-tls.crt"
+    llama_tls_key_file: "{{ playbook_dir }}/../llama-tls.key"
+    # macOS rejects server certificates valid for more than 825 days.
+    llama_tls_valid_days: 825
     llama_api_key: "{{ lookup('ansible.builtin.password', llama_api_key_file, length=llama_api_key_length, chars=['ascii_letters', 'digits']) }}"
   tasks:
     - name: Check the time-slicing share count
@@ -82,6 +86,35 @@
         content: "{{ k3s_credentials.content | b64decode | replace('127.0.0.1', inventory_hostname) }}"
         dest: "{{ kubeconfig }}"
         mode: "{{ kubeconfig_mode }}"
+      delegate_to: localhost
+      become: false
+
+    - name: Create the llama.cpp TLS key
+      community.crypto.openssl_privatekey:
+        path: "{{ llama_tls_key_file }}"
+        type: ECC
+        curve: secp256r1
+      delegate_to: localhost
+      become: false
+
+    - name: Describe the llama.cpp TLS certificate
+      community.crypto.openssl_csr_pipe:
+        privatekey_path: "{{ llama_tls_key_file }}"
+        common_name: "{{ inventory_hostname }}"
+        subject_alt_name: DNS:{{ inventory_hostname }}
+        extended_key_usage: serverAuth
+      register: llama_tls_request
+      changed_when: false
+      delegate_to: localhost
+      become: false
+
+    - name: Create the llama.cpp TLS certificate
+      community.crypto.x509_certificate:
+        path: "{{ llama_tls_cert_file }}"
+        privatekey_path: "{{ llama_tls_key_file }}"
+        csr_content: "{{ llama_tls_request.csr }}"
+        provider: selfsigned
+        selfsigned_not_after: +{{ llama_tls_valid_days }}d
       delegate_to: localhost
       become: false
 

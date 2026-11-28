@@ -2,3 +2,5 @@ provision/.cache/
 provision/inventory.yml
 kubeconfig
 llama-api-key
+llama-tls.crt
+llama-tls.key

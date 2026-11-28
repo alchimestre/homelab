@@ -1,3 +1,12 @@
+apiVersion: v1
+kind: Secret
+metadata:
+  name: llama-cpp-tls
+type: kubernetes.io/tls
+data:
+  tls.crt: {{ lookup('file', llama_tls_cert_file) | b64encode }}
+  tls.key: {{ lookup('file', llama_tls_key_file) | b64encode }}
+---
 apiVersion: apps/v1
 kind: Deployment
 metadata:
@@ -13,6 +22,9 @@ spec:
     metadata:
       labels:
         app: llama-cpp
+      annotations:
+        # Restarts the pod when the certificate changes; updating the Secret alone does not.
+        tls-certificate-sha256: "{{ lookup('file', llama_tls_cert_file) | hash('sha256') }}"
     spec:
       containers:
         - name: llama-server
@@ -23,6 +35,10 @@ spec:
             # Without --ctx-size the server reserves the model's full context, which can exceed the GPU memory.
             - --ctx-size
             - "{{ llama_context_tokens | int }}"
+            - --ssl-cert-file
+            - /tls/tls.crt
+            - --ssl-key-file
+            - /tls/tls.key
           env:
             - name: LLAMA_CACHE
               value: /models
@@ -34,18 +50,25 @@ spec:
             httpGet:
               path: /health
               port: 8080
+              scheme: HTTPS
           resources:
             limits:
               nvidia.com/gpu: 1
           volumeMounts:
             - name: models
               mountPath: /models
+            - name: tls
+              mountPath: /tls
+              readOnly: true
       volumes:
         - name: models
           # Fixed path on the data disk, so models survive a reinstall.
           hostPath:
             path: /var/lib/rancher/k3s/storage/llama-cpp
             type: DirectoryOrCreate
+        - name: tls
+          secret:
+            secretName: llama-cpp-tls
 ---
 apiVersion: v1
 kind: Service
