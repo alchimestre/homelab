@@ -10,7 +10,7 @@ Ansible playbooks that install a single-node k3s server with an NVIDIA GPU over 
 | `provision/configure.yml` | Mounts the data disk, installs k3s, deploys `cluster/`, checks that Ollama sees the GPU, saves `kubeconfig`; safe to rerun |
 | `provision/group_vars/all.yml` | Settings shared by both playbooks |
 | `provision/inventory.example.yml` | Template for the untracked `provision/inventory.yml` |
-| `cluster/gpu-operator.yaml` | NVIDIA GPU Operator and an opt-in time-slicing config (2 shares per GPU); deployed by `provision/configure.yml` |
+| `cluster/gpu-operator.yaml` | NVIDIA GPU Operator and an opt-in time-slicing config; a template rendered and deployed by `provision/configure.yml` |
 | `cluster/ollama.yaml` | Ollama with one GPU; models stored on the data disk; deployed by `provision/configure.yml` |
 | `Brewfile` | Tools the steps below need |
 
@@ -24,7 +24,8 @@ Ansible playbooks that install a single-node k3s server with an NVIDIA GPU over 
 | `install_disk` | `provision/group_vars/all.yml` | `/dev/nvme0n1` | Disk erased by every install |
 | `data_disk` | `provision/group_vars/all.yml` | `/dev/sda` | SATA disk formatted once, reused afterwards |
 | `ssh_public_key_file` | `provision/group_vars/all.yml` | `$HOME/.ssh/id_ed25519.pub` | Public key authorised for `ansible_user` |
-| `gpu_time_slicing` | `provision/group_vars/all.yml` | `false` | Share the GPU between 2 pods; rerun `provision/configure.yml` after changing it |
+| `gpu_time_slicing` | `provision/group_vars/all.yml` | `false` | Share the GPU between pods; rerun `provision/configure.yml` after changing it |
+| `gpu_time_slicing_shares` | `provision/group_vars/all.yml` | `2` | Number of pods that share the GPU when `gpu_time_slicing` is on; at least 2 |
 
 ## Firmware setup (once, at the server)
 

@@ -16,7 +16,7 @@ data:
       timeSlicing:
         resources:
           - name: nvidia.com/gpu
-            replicas: 2
+            replicas: {{ gpu_time_slicing_shares | int }}
 ---
 apiVersion: helm.cattle.io/v1
 kind: HelmChart

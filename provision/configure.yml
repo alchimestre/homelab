@@ -9,6 +9,15 @@
     gpu_ready_delay_seconds: 30
     ollama_rollout_timeout_seconds: 600
   tasks:
+    - name: Check the time-slicing share count
+      ansible.builtin.assert:
+        that:
+          - gpu_time_slicing_shares | string is match('^[0-9]+$')
+          - gpu_time_slicing_shares | int >= min_time_slicing_shares
+        fail_msg: "gpu_time_slicing_shares must be a whole number of at least {{ min_time_slicing_shares }}, got '{{ gpu_time_slicing_shares }}'"
+      vars:
+        min_time_slicing_shares: 2
+
     - name: Look for an existing data filesystem
       ansible.builtin.command:
         cmd: blkid -L {{ data_disk_label }}
@@ -74,10 +83,11 @@
       become: false
 
     - name: Deploy the cluster manifests
-      ansible.builtin.copy:
-        src: "{{ playbook_dir }}/../cluster/"
-        dest: /var/lib/rancher/k3s/server/manifests/
+      ansible.builtin.template:
+        src: "{{ item }}"
+        dest: /var/lib/rancher/k3s/server/manifests/{{ item | basename }}
         mode: "0600"
+      loop: "{{ query('fileglob', playbook_dir ~ '/../cluster/*.yaml') }}"
 
     - name: Set GPU time-slicing
       ansible.builtin.command:
@@ -99,9 +109,9 @@
           - jsonpath={.items[*].status.allocatable.nvidia\.com/gpu}
       register: schedulable_gpus
       vars:
-        gpu_is_shared: "{{ schedulable_gpus.stdout | int > 1 }}"
+        expected_gpus: "{{ gpu_time_slicing | bool | ternary(gpu_time_slicing_shares | int, 1) }}"
       changed_when: false
-      until: schedulable_gpus.stdout | int > 0 and gpu_is_shared | bool == gpu_time_slicing | bool
+      until: schedulable_gpus.stdout | int == expected_gpus | int
       retries: "{{ gpu_ready_retries }}"
       delay: "{{ gpu_ready_delay_seconds }}"
 
