@@ -10,7 +10,7 @@ Unattended PXE install of a single-node k3s server with an NVIDIA GPU, and the m
 | `cluster/gpu-operator.yaml` | NVIDIA GPU Operator and an opt-in time-slicing config (2 shares per GPU) |
 | `cluster/gpu-smoke-test.yaml` | Pod that runs `nvidia-smi` on one GPU |
 | `cluster/ollama.yaml` | Ollama with one GPU; models stored on the data disk |
-| `Brewfile` | Tools `provision/pxe.sh` needs; `kubectl` and `python3` are also required |
+| `Brewfile` | Tools the steps below need; `python3` is also required |
 
 ## Settings
 
