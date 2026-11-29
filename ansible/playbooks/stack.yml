@@ -1,4 +1,4 @@
-- name: Deploy Traefik, Forgejo and Hermes
+- name: Deploy Traefik, Forgejo, Hermes and alchiviz
   hosts: freebox_vm
   vars:
     stack_dir: /opt/stack
@@ -37,6 +37,10 @@
               extra_usage_reserve_percent: 97
               max_concurrent: 1
   tasks:
+    - name: Install git, which Docker needs to build alchiviz from its repository
+      community.general.pacman:
+        name: git
+
     - name: Create the Hermes data directory
       ansible.builtin.file:
         path: "{{ stack_dir }}/hermes"

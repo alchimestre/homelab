@@ -2,7 +2,7 @@
 
 <img src="docs/assets/hero.svg" alt="freebox-vm: Arch Linux ARM on a Freebox, one Docker Compose stack" width="100%">
 
-Infrastructure for an Arch Linux ARM VM on a Freebox, running Traefik, Forgejo, forgejo-mirror and Hermes Agent in one Docker Compose stack. Hermes runs on your Claude subscription through Claude Code at `STACK_DOMAIN`, and Forgejo at `git.STACK_DOMAIN`.
+Infrastructure for an Arch Linux ARM VM on a Freebox, running Traefik, Forgejo, forgejo-mirror, Hermes Agent and alchiviz in one Docker Compose stack. Hermes runs on your Claude subscription through Claude Code at `STACK_DOMAIN`, Forgejo at `git.STACK_DOMAIN`, and alchiviz at `viz.STACK_DOMAIN`.
 
 ## Architecture
 
@@ -13,7 +13,7 @@ Infrastructure for an Arch Linux ARM VM on a Freebox, running Traefik, Forgejo, 
 | `image/` | Builds the VM disk with mkosi |
 | `terraform/` | Creates the VM and network objects on the Freebox, and the DuckDNS record |
 | `ansible/` | Deploys `stack/` to `/opt/stack` on the VM |
-| `stack/` | Docker Compose stack: Traefik, Forgejo, forgejo-mirror, Hermes Agent |
+| `stack/` | Docker Compose stack: Traefik, Forgejo, forgejo-mirror, Hermes Agent, alchiviz (built from its GitHub `main`) |
 
 ## Configuration
 
@@ -22,7 +22,7 @@ Infrastructure for an Arch Linux ARM VM on a Freebox, running Traefik, Forgejo, 
 | `FREEBOX_ENDPOINT`, `FREEBOX_APP_ID`, `FREEBOX_TOKEN` | Freebox API address, app ID and app token; read by Terraform |
 | `DUCKDNS_TOKEN` | DuckDNS account token; read by the update script, never stored in Terraform state |
 | `FREEBOX_VM_HOST`, `FREEBOX_VM_SSH_KEY` | VM address and path to the SSH private key |
-| `STACK_DOMAIN` | Public DNS name, for example `example.duckdns.org`; `git.` must resolve too |
+| `STACK_DOMAIN` | Public DNS name, for example `example.duckdns.org`; `git.` and `viz.` must resolve too |
 | `HERMES_USER`, `HERMES_PASSWORD`, `HERMES_SESSION_SECRET` | Hermes Webapp sign-in; secret from `openssl rand -hex 32` |
 | `FORGEJO_ADMIN_USER`, `FORGEJO_ADMIN_PASSWORD`, `FORGEJO_ADMIN_EMAIL`, `FORGEJO_SECRET_KEY` | Forgejo admin account; secret from `openssl rand -hex 32` |
 | `GITHUB_MIRROR_TOKEN` | Read-only GitHub token (`Contents: read`, `Metadata: read` on all repositories); `forgejo-mirror` creates an hourly, private Forgejo pull mirror of every owned, non-fork, non-archived repository, and starts only when the token is set |
