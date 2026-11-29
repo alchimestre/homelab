@@ -18,6 +18,17 @@ services:
       - /var/run/docker.sock:/var/run/docker.sock:ro
       - letsencrypt:/letsencrypt
     networks: [default, hermes-proxy]
+    labels:
+      traefik.enable: "true"
+      traefik.http.routers.root.rule: Host(`${STACK_DOMAIN:?}`)
+      traefik.http.routers.root.entrypoints: websecure
+      traefik.http.routers.root.tls.certresolver: le
+      traefik.http.routers.root.middlewares: root-to-site
+      # noop@internal: without an explicit service, Traefik proxies the root to its own port 80.
+      traefik.http.routers.root.service: noop@internal
+      traefik.http.middlewares.root-to-site.redirectregex.regex: ^https://[^/]+/(.*)
+      # $$ keeps Compose from expanding the capture group as a variable.
+      traefik.http.middlewares.root-to-site.redirectregex.replacement: https://alchimestre.github.io/$${1}
 
   forgejo:
     image: codeberg.org/forgejo/forgejo:15.0.12
@@ -73,7 +84,7 @@ services:
     labels:
       traefik.enable: "true"
       traefik.docker.network: hermes-proxy
-      traefik.http.routers.hermes.rule: Host(`${STACK_DOMAIN:?}`)
+      traefik.http.routers.hermes.rule: Host(`hermes.${STACK_DOMAIN:?}`)
       traefik.http.routers.hermes.entrypoints: websecure
       traefik.http.routers.hermes.tls.certresolver: le
       traefik.http.services.hermes.loadbalancer.server.port: "${HERMES_WEBAPP_PORT:?}"

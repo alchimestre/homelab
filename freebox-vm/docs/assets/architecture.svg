@@ -50,7 +50,7 @@
 
     <rect x="520" y="276" width="300" height="110" rx="10" fill="#161b22" stroke="#f78166" stroke-width="2"/>
     <text x="540" y="318" font-size="24" font-weight="700" fill="#f0f6fc">Hermes Agent</text>
-    <text x="540" y="354" font-size="20" fill="#8b949e">Webapp at STACK_DOMAIN</text>
+    <text x="540" y="354" font-size="20" fill="#8b949e">hermes.STACK_DOMAIN</text>
     <text x="540" y="376" font-size="20" fill="#8b949e">Claude Code, 1 at a time</text>
 
     <rect x="520" y="406" width="620" height="110" rx="10" fill="none" stroke="#30363d" stroke-width="2" stroke-dasharray="6 6"/>

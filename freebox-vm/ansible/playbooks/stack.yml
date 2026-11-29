@@ -23,7 +23,7 @@
         enabled: true
         host: 0.0.0.0
         port: "{{ hermes_webapp_port }}"
-        public_url: https://{{ stack_domain }}
+        public_url: https://hermes.{{ stack_domain }}
       dashboard:
         trusted_proxies: ["{{ hermes_proxy_subnet }}"]
       model:
