@@ -61,7 +61,7 @@
     <rect x="840" y="406" width="300" height="110" rx="10" fill="#161b22" stroke="#39c5cf" stroke-width="2"/>
     <text x="860" y="448" font-size="24" font-weight="700" fill="#f0f6fc">FileBrowser Quantum</text>
     <text x="860" y="484" font-size="20" fill="#8b949e">files.STACK_DOMAIN</text>
-    <text x="860" y="506" font-size="20" fill="#8b949e">Manages /opt/stack/files</text>
+    <text x="860" y="506" font-size="20" fill="#8b949e">VM folder, Freebox share</text>
 
     <text x="480" y="572" font-size="20" fill="#8b949e">External</text>
     <rect x="480" y="582" width="150" height="44" rx="8" fill="#161b22" stroke="#30363d" stroke-width="2"/>

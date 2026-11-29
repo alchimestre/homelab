@@ -109,6 +109,11 @@ services:
       - ./filebrowser:/config:ro
       - ./files:/files
       - filebrowser:/home/filebrowser/data
+      - freebox:/freebox
+      # Hides the folder that holds this VM's disk; deleting it destroys the VM.
+      - type: tmpfs
+        target: /freebox/${FREEBOX_SMB_HIDDEN_DIR:?}
+        read_only: true
     labels:
       traefik.enable: "true"
       traefik.http.routers.filebrowser.rule: Host(`files.${STACK_DOMAIN:?}`)
@@ -129,3 +134,8 @@ volumes:
   letsencrypt:
   forgejo-mirror:
   filebrowser:
+  freebox:
+    driver_opts:
+      type: cifs
+      device: //${FREEBOX_SMB_HOST:?}/${FREEBOX_SMB_SHARE:?}
+      o: username=${FREEBOX_SMB_USER:?},password=${FREEBOX_SMB_PASSWORD:?},uid=${FILEBROWSER_UID:?},gid=${FILEBROWSER_UID:?}

@@ -21,6 +21,10 @@
     # The FileBrowser image runs as this fixed user.
     filebrowser_uid: 1000
     filebrowser_admin_password: "{{ lookup('ansible.builtin.env', 'FILEBROWSER_ADMIN_PASSWORD', default=Undefined) }}"
+    freebox_smb_share: "{{ lookup('ansible.builtin.env', 'FREEBOX_SMB_SHARE', default=Undefined) }}"
+    freebox_smb_user: "{{ lookup('ansible.builtin.env', 'FREEBOX_SMB_USER', default=Undefined) }}"
+    freebox_smb_password: "{{ lookup('ansible.builtin.env', 'FREEBOX_SMB_PASSWORD', default=Undefined) }}"
+    freebox_smb_hidden_dir: "{{ lookup('ansible.builtin.env', 'FREEBOX_SMB_HIDDEN_DIR', default=Undefined) }}"
     hermes_settings:
       webapp:
         enabled: true

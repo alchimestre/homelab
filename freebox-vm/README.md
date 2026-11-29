@@ -13,7 +13,7 @@ Infrastructure for an Arch Linux ARM VM on a Freebox that runs one Docker Compos
 | forgejo-mirror | None | Hourly private mirrors of GitHub repositories in Forgejo |
 | Hermes Agent | `https://hermes.STACK_DOMAIN` | Agent that runs on your Claude subscription through Claude Code |
 | alchiviz | `https://viz.STACK_DOMAIN` | Built from its GitHub `main` |
-| FileBrowser Quantum | `https://files.STACK_DOMAIN` | File manager for `/opt/stack/files` |
+| FileBrowser Quantum | `https://files.STACK_DOMAIN` | File manager for `/opt/stack/files` and the Freebox share |
 
 ## Architecture
 
@@ -36,6 +36,8 @@ Infrastructure for an Arch Linux ARM VM on a Freebox that runs one Docker Compos
 | `STACK_DOMAIN` | Public DNS name, for example `example.duckdns.org`; `hermes.`, `git.`, `viz.` and `files.` must resolve too |
 | `HERMES_USER`, `HERMES_PASSWORD`, `HERMES_SESSION_SECRET` | Hermes Webapp sign-in; secret from `openssl rand -hex 32` |
 | `FILEBROWSER_ADMIN_PASSWORD` | Password of the FileBrowser user `admin` |
+| `FREEBOX_SMB_SHARE`, `FREEBOX_SMB_USER`, `FREEBOX_SMB_PASSWORD` | Windows share of the Freebox that FileBrowser manages, for example `NVME`, and its login from the Freebox file-sharing settings |
+| `FREEBOX_SMB_HIDDEN_DIR` | Folder of that share hidden from FileBrowser: the first folder of `freebox_storage_dir`, which holds the VM disk |
 | `FORGEJO_ADMIN_USER`, `FORGEJO_ADMIN_PASSWORD`, `FORGEJO_ADMIN_EMAIL`, `FORGEJO_SECRET_KEY` | Forgejo admin account; secret from `openssl rand -hex 32` |
 | `GITHUB_MIRROR_TOKEN` | Read-only GitHub token (`Contents: read`, `Metadata: read` on all repositories); `forgejo-mirror` creates an hourly, private Forgejo pull mirror of every owned, non-fork, non-archived repository, and starts only when the token is set |
 | `terraform/terraform.tfvars` | Non-secret Terraform inputs: `ssh_public_key`, `duckdns_subdomain`, `image_server_url`, and optional `hostname`, `freebox_storage_dir`, `lan_ip`, `freebox_public_ipv4`, sizing |
@@ -118,7 +120,9 @@ Infrastructure for an Arch Linux ARM VM on a Freebox that runs one Docker Compos
 - Let's Encrypt must reach ports 80 and 443 on both names; a shared Freebox IPv4 cannot forward them.
 - Forgejo reserves the user name `admin`; pick another `FORGEJO_ADMIN_USER`.
 - Forgejo stores `GITHUB_MIRROR_TOKEN` with each mirror of a private GitHub repository; use a read-only, fine-grained token.
-- FileBrowser manages only `/opt/stack/files`, which shares the VM disk with the system; it does not reach the drives of the Freebox.
+- FileBrowser manages `/opt/stack/files`, which shares the VM disk with the system, and the Freebox share `FREEBOX_SMB_SHARE`, read-write, except `FREEBOX_SMB_HIDDEN_DIR`.
+- `FREEBOX_SMB_USER` and `FREEBOX_SMB_PASSWORD` must not contain a comma, `$`, `#`, a quote or a space.
+- After changing a `FREEBOX_SMB_` variable, remove the old volume with `docker compose down filebrowser` and `docker volume rm stack_freebox` in `/opt/stack`, then rerun `stack.yml`.
 - After changing `stack/filebrowser/config.yaml`, restart FileBrowser with `docker compose restart filebrowser` in `/opt/stack`.
 - New mirrors are created private. An existing Forgejo repository with the same name is never modified; if it is public, `forgejo-mirror` logs it, and you make it private in its Forgejo settings.
 - Mirrors are never deleted: a repository removed, archived or turned into a fork on GitHub stays in Forgejo.
