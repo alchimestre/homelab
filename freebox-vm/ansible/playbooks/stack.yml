@@ -1,0 +1,130 @@
+- name: Deploy Traefik, Forgejo, Hermes and alchiviz
+  hosts: freebox_vm
+  vars:
+    stack_dir: /opt/stack
+    stack_domain: "{{ lookup('ansible.builtin.env', 'STACK_DOMAIN', default=Undefined) }}"
+    forgejo_ssh_port: 2222
+    forgejo_secret_key: "{{ lookup('ansible.builtin.env', 'FORGEJO_SECRET_KEY', default=Undefined) }}"
+    forgejo_admin_user: "{{ lookup('ansible.builtin.env', 'FORGEJO_ADMIN_USER', default=Undefined) }}"
+    forgejo_admin_password: "{{ lookup('ansible.builtin.env', 'FORGEJO_ADMIN_PASSWORD', default=Undefined) }}"
+    forgejo_admin_email: "{{ lookup('ansible.builtin.env', 'FORGEJO_ADMIN_EMAIL', default=Undefined) }}"
+    github_mirror_token: "{{ lookup('ansible.builtin.env', 'GITHUB_MIRROR_TOKEN') }}"
+    mirror_interval_hours: 1
+    seconds_per_hour: 3600
+    hermes_proxy_subnet: 172.30.0.0/24
+    hermes_uid: 10000
+    hermes_webapp_port: 9120
+    claude_code_version: 2.1.332
+    hermes_user: "{{ lookup('ansible.builtin.env', 'HERMES_USER', default=Undefined) }}"
+    hermes_password: "{{ lookup('ansible.builtin.env', 'HERMES_PASSWORD', default=Undefined) }}"
+    hermes_session_secret: "{{ lookup('ansible.builtin.env', 'HERMES_SESSION_SECRET', default=Undefined) }}"
+    hermes_settings:
+      webapp:
+        enabled: true
+        host: 0.0.0.0
+        port: "{{ hermes_webapp_port }}"
+        public_url: https://{{ stack_domain }}
+      dashboard:
+        trusted_proxies: ["{{ hermes_proxy_subnet }}"]
+      model:
+        provider: claude-subscription-directsdk-experimental
+        default: sonnet
+      plugins:
+        entries:
+          claude-subscription-directsdk-experimental:
+            settings:
+              extra_usage: stop
+              extra_usage_reserve_percent: 97
+              max_concurrent: 1
+  tasks:
+    - name: Install git, which Docker needs to build alchiviz from its repository
+      community.general.pacman:
+        name: git
+
+    - name: Create the Hermes data directory
+      ansible.builtin.file:
+        path: "{{ stack_dir }}/hermes"
+        state: directory
+        owner: "{{ hermes_uid }}"
+        group: "{{ hermes_uid }}"
+        mode: "0700"
+
+    - name: Copy the Compose project
+      ansible.builtin.copy:
+        src: "{{ playbook_dir }}/../../stack/"
+        dest: "{{ stack_dir }}/"
+        mode: preserve
+
+    - name: Write the Compose environment
+      ansible.builtin.template:
+        src: stack.env.j2
+        dest: "{{ stack_dir }}/.env"
+        mode: "0600"
+
+    - name: Read the Hermes config
+      ansible.builtin.slurp:
+        src: "{{ stack_dir }}/hermes/config.yaml"
+      register: hermes_config
+      failed_when: false
+
+    - name: Merge the managed settings into the Hermes config
+      ansible.builtin.copy:
+        content: "{{ (hermes_config.content | default('') | b64decode | from_yaml or {}) | combine(hermes_settings, recursive=True) | to_nice_yaml }}"
+        dest: "{{ stack_dir }}/hermes/config.yaml"
+        owner: "{{ hermes_uid }}"
+        group: "{{ hermes_uid }}"
+        mode: "0640"
+      notify: Restart Hermes
+
+    - name: Start the stack
+      community.docker.docker_compose_v2:
+        project_src: "{{ stack_dir }}"
+        profiles: "{{ ['mirror'] if github_mirror_token else [] }}"
+        build: always
+        pull: missing
+        remove_orphans: true
+
+    - name: Create the Forgejo admin
+      ansible.builtin.command:
+        argv: [docker, compose, exec, -T, -u, git, forgejo, forgejo, admin, user, create,
+               --config, /data/gitea/conf/app.ini, --admin, --must-change-password=false,
+               --username, "{{ forgejo_admin_user }}", --password, "{{ forgejo_admin_password }}",
+               --email, "{{ forgejo_admin_email }}"]
+        chdir: "{{ stack_dir }}"
+      register: forgejo_admin
+      changed_when: forgejo_admin.rc == 0
+      failed_when: forgejo_admin.rc != 0 and 'already exists' not in forgejo_admin.stdout + forgejo_admin.stderr
+      until: forgejo_admin is not failed
+      retries: 10
+      delay: 3
+      no_log: true
+
+    - name: Read the installed Claude Code version
+      ansible.builtin.command:
+        argv: [docker, compose, exec, -T, -u, "{{ hermes_uid }}", hermes, /opt/data/claude-cli/bin/claude, --version]
+        chdir: "{{ stack_dir }}"
+      register: claude_installed
+      changed_when: false
+      failed_when: false
+
+    - name: Install Claude Code for Hermes
+      ansible.builtin.command:
+        argv: [docker, compose, exec, -T, -u, "{{ hermes_uid }}", -e, npm_config_cache=/tmp/npm, hermes,
+               npm, install, --global, --prefix, /opt/data/claude-cli, --allow-scripts=@anthropic-ai/claude-code,
+               "@anthropic-ai/claude-code@{{ claude_code_version }}"]
+        chdir: "{{ stack_dir }}"
+      when: claude_code_version not in claude_installed.stdout
+
+    - name: Install the Claude subscription plugin for Hermes
+      ansible.builtin.command:
+        argv: [docker, compose, exec, -T, -u, "{{ hermes_uid }}", hermes, hermes, plugins, install, claude-subscription-directsdk]
+        chdir: "{{ stack_dir }}"
+        creates: "{{ stack_dir }}/hermes/plugins/claude-subscription-directsdk-experimental"
+      notify: Restart Hermes
+
+  handlers:
+    - name: Restart Hermes
+      community.docker.docker_compose_v2:
+        project_src: "{{ stack_dir }}"
+        services: [hermes]
+        state: restarted
