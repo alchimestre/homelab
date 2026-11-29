@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 320" width="100%" role="img" aria-labelledby="title desc">
+  <title id="title">homelab</title>
+  <desc id="desc">A GPU server installed over PXE that serves llama.cpp from k3s, and a Freebox VM that runs a Docker Compose stack.</desc>
+  <rect x="0" y="0" width="1200" height="320" rx="24" fill="#0d1117" stroke="#30363d" stroke-width="2"/>
+  <g font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif">
+    <text x="60" y="150" font-size="84" font-weight="700" fill="#f0f6fc">homelab</text>
+    <text x="60" y="200" font-size="24" fill="#8b949e">A GPU server and a Freebox VM, installed from code</text>
+    <text x="60" y="240" font-size="22" fill="#58a6ff">Ansible, Terraform, k3s, Docker Compose</text>
+    <rect x="780" y="54" width="360" height="44" rx="8" fill="#161b22" stroke="#238636" stroke-width="2"/>
+    <circle cx="800" cy="76" r="6" fill="#238636"/>
+    <text x="820" y="84" font-size="22" fill="#f0f6fc">PXE and wake-on-LAN install</text>
+    <rect x="780" y="110" width="360" height="44" rx="8" fill="#161b22" stroke="#1f6feb" stroke-width="2"/>
+    <circle cx="800" cy="132" r="6" fill="#1f6feb"/>
+    <text x="820" y="140" font-size="22" fill="#f0f6fc">k3s, NVIDIA GPU Operator</text>
+    <rect x="780" y="166" width="360" height="44" rx="8" fill="#161b22" stroke="#d29922" stroke-width="2"/>
+    <circle cx="800" cy="188" r="6" fill="#d29922"/>
+    <text x="820" y="196" font-size="22" fill="#f0f6fc">llama.cpp, HTTPS on 8080</text>
+    <rect x="780" y="222" width="360" height="44" rx="8" fill="#161b22" stroke="#f78166" stroke-width="2"/>
+    <circle cx="800" cy="244" r="6" fill="#f78166"/>
+    <text x="820" y="252" font-size="22" fill="#f0f6fc">Freebox VM, Compose stack</text>
+  </g>
+</svg>

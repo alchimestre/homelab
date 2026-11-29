@@ -99,6 +99,23 @@ services:
       traefik.http.routers.alchiviz.tls.certresolver: le
       traefik.http.services.alchiviz.loadbalancer.server.port: "80"
 
+  filebrowser:
+    image: ghcr.io/gtsteffaniak/filebrowser:2.1.0-stable
+    restart: unless-stopped
+    environment:
+      FILEBROWSER_CONFIG: /config/config.yaml
+      FILEBROWSER_ADMIN_PASSWORD: ${FILEBROWSER_ADMIN_PASSWORD:?}
+    volumes:
+      - ./filebrowser:/config:ro
+      - ./files:/files
+      - filebrowser:/home/filebrowser/data
+    labels:
+      traefik.enable: "true"
+      traefik.http.routers.filebrowser.rule: Host(`files.${STACK_DOMAIN:?}`)
+      traefik.http.routers.filebrowser.entrypoints: websecure
+      traefik.http.routers.filebrowser.tls.certresolver: le
+      traefik.http.services.filebrowser.loadbalancer.server.port: "80"
+
 networks:
   default:
     name: web
@@ -111,3 +128,4 @@ networks:
 volumes:
   letsencrypt:
   forgejo-mirror:
+  filebrowser:

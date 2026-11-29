@@ -2,7 +2,18 @@
 
 <img src="docs/assets/hero.svg" alt="freebox-vm: Arch Linux ARM on a Freebox, one Docker Compose stack" width="100%">
 
-Infrastructure for an Arch Linux ARM VM on a Freebox, running Traefik, Forgejo, forgejo-mirror, Hermes Agent and alchiviz in one Docker Compose stack. Hermes runs on your Claude subscription through Claude Code at `hermes.STACK_DOMAIN`, Forgejo at `git.STACK_DOMAIN`, alchiviz at `viz.STACK_DOMAIN`, and `STACK_DOMAIN` itself redirects to the GitHub Pages site named in `stack/compose.yaml`.
+Infrastructure for an Arch Linux ARM VM on a Freebox that runs one Docker Compose stack behind Traefik. `STACK_DOMAIN` itself redirects to the GitHub Pages site named in `stack/compose.yaml`.
+
+## Services
+
+| Service | Address | Role |
+|---|---|---|
+| Traefik | Ports 80 and 443 | Reverse proxy; certificates from Let's Encrypt |
+| Forgejo | `https://git.STACK_DOMAIN`, SSH on port 2222 | Git server |
+| forgejo-mirror | None | Hourly private mirrors of GitHub repositories in Forgejo |
+| Hermes Agent | `https://hermes.STACK_DOMAIN` | Agent that runs on your Claude subscription through Claude Code |
+| alchiviz | `https://viz.STACK_DOMAIN` | Built from its GitHub `main` |
+| FileBrowser Quantum | `https://files.STACK_DOMAIN` | File manager for `/opt/stack/files` |
 
 ## Architecture
 
@@ -13,7 +24,7 @@ Infrastructure for an Arch Linux ARM VM on a Freebox, running Traefik, Forgejo, 
 | `image/` | Builds the VM disk with mkosi |
 | `terraform/` | Creates the VM and network objects on the Freebox, and the DuckDNS record |
 | `ansible/` | Deploys `stack/` to `/opt/stack` on the VM |
-| `stack/` | Docker Compose stack: Traefik, Forgejo, forgejo-mirror, Hermes Agent, alchiviz (built from its GitHub `main`) |
+| `stack/` | Docker Compose stack with the services above |
 
 ## Configuration
 
@@ -22,8 +33,9 @@ Infrastructure for an Arch Linux ARM VM on a Freebox, running Traefik, Forgejo, 
 | `FREEBOX_ENDPOINT`, `FREEBOX_APP_ID`, `FREEBOX_TOKEN` | Freebox API address, app ID and app token; read by Terraform |
 | `DUCKDNS_TOKEN` | DuckDNS account token; read by the update script, never stored in Terraform state |
 | `FREEBOX_VM_HOST`, `FREEBOX_VM_SSH_KEY` | VM address and path to the SSH private key |
-| `STACK_DOMAIN` | Public DNS name, for example `example.duckdns.org`; `hermes.`, `git.` and `viz.` must resolve too |
+| `STACK_DOMAIN` | Public DNS name, for example `example.duckdns.org`; `hermes.`, `git.`, `viz.` and `files.` must resolve too |
 | `HERMES_USER`, `HERMES_PASSWORD`, `HERMES_SESSION_SECRET` | Hermes Webapp sign-in; secret from `openssl rand -hex 32` |
+| `FILEBROWSER_ADMIN_PASSWORD` | Password of the FileBrowser user `admin` |
 | `FORGEJO_ADMIN_USER`, `FORGEJO_ADMIN_PASSWORD`, `FORGEJO_ADMIN_EMAIL`, `FORGEJO_SECRET_KEY` | Forgejo admin account; secret from `openssl rand -hex 32` |
 | `GITHUB_MIRROR_TOKEN` | Read-only GitHub token (`Contents: read`, `Metadata: read` on all repositories); `forgejo-mirror` creates an hourly, private Forgejo pull mirror of every owned, non-fork, non-archived repository, and starts only when the token is set |
 | `terraform/terraform.tfvars` | Non-secret Terraform inputs: `ssh_public_key`, `duckdns_subdomain`, `image_server_url`, and optional `hostname`, `freebox_storage_dir`, `lan_ip`, `freebox_public_ipv4`, sizing |
@@ -106,6 +118,8 @@ Infrastructure for an Arch Linux ARM VM on a Freebox, running Traefik, Forgejo, 
 - Let's Encrypt must reach ports 80 and 443 on both names; a shared Freebox IPv4 cannot forward them.
 - Forgejo reserves the user name `admin`; pick another `FORGEJO_ADMIN_USER`.
 - Forgejo stores `GITHUB_MIRROR_TOKEN` with each mirror of a private GitHub repository; use a read-only, fine-grained token.
+- FileBrowser manages only `/opt/stack/files`, which shares the VM disk with the system; it does not reach the drives of the Freebox.
+- After changing `stack/filebrowser/config.yaml`, restart FileBrowser with `docker compose restart filebrowser` in `/opt/stack`.
 - New mirrors are created private. An existing Forgejo repository with the same name is never modified; if it is public, `forgejo-mirror` logs it, and you make it private in its Forgejo settings.
 - Mirrors are never deleted: a repository removed, archived or turned into a fork on GitHub stays in Forgejo.
 - Hermes runs on the Claude subscription through Claude Code. `extra_usage: stop` with a 97 % reserve refuses requests near the plan limit, but one request can still cross it and bill usage credits; turn usage credits off in the Claude account settings to rule out extra charges.
