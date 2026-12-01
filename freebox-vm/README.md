@@ -12,7 +12,7 @@ Infrastructure for an Arch Linux ARM VM on a Freebox that runs one Docker Compos
 | Forgejo | `https://git.STACK_DOMAIN`, SSH on port 2222 | Git server |
 | forgejo-mirror | None | Hourly private mirrors of GitHub repositories in Forgejo |
 | Hermes Agent | `https://hermes.STACK_DOMAIN` | Agent that runs on your Claude subscription through Claude Code |
-| alchiviz | `https://viz.STACK_DOMAIN` | Built from its GitHub `main` |
+| alchiviz | `https://viz.STACK_DOMAIN` | Built from its GitHub `main`; rebuilt within 5 minutes of a push |
 | FileBrowser Quantum | `https://files.STACK_DOMAIN` | File manager for `/opt/stack/files` and the Freebox share |
 
 ## Architecture
@@ -54,7 +54,7 @@ Infrastructure for an Arch Linux ARM VM on a Freebox that runs one Docker Compos
 | Playbook | Effect |
 |---|---|
 | `ansible/playbooks/update.yml` | `pacman -Syu`, reboot if the running kernel was replaced |
-| `ansible/playbooks/stack.yml` | Deploys `stack/` to `/opt/stack`, creates the Forgejo admin, installs Claude Code and the Hermes Claude subscription plugin |
+| `ansible/playbooks/stack.yml` | Deploys `stack/` to `/opt/stack`, creates the Forgejo admin, installs the alchiviz update timer, Claude Code and the Hermes Claude subscription plugin |
 
 ## Setup
 

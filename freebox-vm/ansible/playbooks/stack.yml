@@ -2,6 +2,7 @@
   hosts: freebox_vm
   vars:
     stack_dir: /opt/stack
+    alchiviz_update_interval_minutes: 5
     stack_domain: "{{ lookup('ansible.builtin.env', 'STACK_DOMAIN', default=Undefined) }}"
     forgejo_ssh_port: 2222
     forgejo_secret_key: "{{ lookup('ansible.builtin.env', 'FORGEJO_SECRET_KEY', default=Undefined) }}"
@@ -98,6 +99,43 @@
         build: always
         pull: missing
         remove_orphans: true
+
+    - name: Install the service that rebuilds alchiviz when its GitHub main changes
+      ansible.builtin.copy:
+        content: |
+          [Unit]
+          Description=Rebuild alchiviz when its GitHub main changes
+          After=docker.service network-online.target
+          Wants=network-online.target
+
+          [Service]
+          Type=oneshot
+          StateDirectory=alchiviz-update
+          ExecStart={{ stack_dir }}/alchiviz-update.sh
+        dest: /etc/systemd/system/alchiviz-update.service
+        mode: "0644"
+
+    - name: Install the timer that runs it
+      ansible.builtin.copy:
+        content: |
+          [Unit]
+          Description=Check alchiviz for a new GitHub main
+
+          [Timer]
+          OnBootSec={{ alchiviz_update_interval_minutes }}min
+          OnUnitInactiveSec={{ alchiviz_update_interval_minutes }}min
+
+          [Install]
+          WantedBy=timers.target
+        dest: /etc/systemd/system/alchiviz-update.timer
+        mode: "0644"
+
+    - name: Start the timer
+      ansible.builtin.systemd_service:
+        name: alchiviz-update.timer
+        daemon_reload: true
+        enabled: true
+        state: started
 
     - name: Create the Forgejo admin
       ansible.builtin.command:
