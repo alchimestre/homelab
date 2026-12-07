@@ -80,6 +80,8 @@ services:
       CLAUDE_SUBSCRIPTION_DIRECTSDK_COMMAND: /opt/data/claude-cli/bin/claude
     volumes:
       - ./hermes:/opt/data
+    # extra_hosts rejects an empty address; 127.0.0.1 stands in when no GPU server is set.
+    extra_hosts: ["gpu-server:${LLAMA_SERVER_IP:-127.0.0.1}"]
     networks: [hermes-proxy]
     labels:
       traefik.enable: "true"

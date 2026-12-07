@@ -26,6 +26,14 @@
     freebox_smb_user: "{{ lookup('ansible.builtin.env', 'FREEBOX_SMB_USER', default=Undefined) }}"
     freebox_smb_password: "{{ lookup('ansible.builtin.env', 'FREEBOX_SMB_PASSWORD', default=Undefined) }}"
     freebox_smb_hidden_dir: "{{ lookup('ansible.builtin.env', 'FREEBOX_SMB_HIDDEN_DIR', default=Undefined) }}"
+    llama_server_ip: "{{ lookup('ansible.builtin.env', 'LLAMA_SERVER_IP') }}"
+    llama_files_dir: "{{ playbook_dir }}/../../.."
+    hermes_llama_settings:
+      providers:
+        gpu-server:
+          base_url: https://gpu-server:8080/v1
+          api_key: "{{ lookup('ansible.builtin.file', llama_files_dir ~ '/llama-api-key') }}"
+          ssl_ca_cert: /opt/data/llama-tls.crt
     hermes_settings:
       webapp:
         enabled: true
@@ -77,6 +85,16 @@
         dest: "{{ stack_dir }}/.env"
         mode: "0600"
 
+    - name: Copy the llama.cpp certificate for Hermes
+      ansible.builtin.copy:
+        src: "{{ llama_files_dir }}/llama-tls.crt"
+        dest: "{{ stack_dir }}/hermes/llama-tls.crt"
+        owner: "{{ hermes_uid }}"
+        group: "{{ hermes_uid }}"
+        mode: "0644"
+      when: llama_server_ip | length > 0
+      notify: Restart Hermes
+
     - name: Read the Hermes config
       ansible.builtin.slurp:
         src: "{{ stack_dir }}/hermes/config.yaml"
@@ -85,7 +103,7 @@
 
     - name: Merge the managed settings into the Hermes config
       ansible.builtin.copy:
-        content: "{{ (hermes_config.content | default('') | b64decode | from_yaml or {}) | combine(hermes_settings, recursive=True) | to_nice_yaml }}"
+        content: "{{ (hermes_config.content | default('') | b64decode | from_yaml or {}) | combine(hermes_settings, hermes_llama_settings if llama_server_ip else {}, recursive=True) | to_nice_yaml }}"
         dest: "{{ stack_dir }}/hermes/config.yaml"
         owner: "{{ hermes_uid }}"
         group: "{{ hermes_uid }}"

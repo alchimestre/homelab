@@ -40,6 +40,7 @@ Infrastructure for an Arch Linux ARM VM on a Freebox that runs one Docker Compos
 | `FREEBOX_SMB_HIDDEN_DIR` | Folder of that share hidden from FileBrowser: the first folder of `freebox_storage_dir`, which holds the VM disk |
 | `FORGEJO_ADMIN_USER`, `FORGEJO_ADMIN_PASSWORD`, `FORGEJO_ADMIN_EMAIL`, `FORGEJO_SECRET_KEY` | Forgejo admin account; secret from `openssl rand -hex 32` |
 | `GITHUB_MIRROR_TOKEN` | Read-only GitHub token (`Contents: read`, `Metadata: read` on all repositories); `forgejo-mirror` creates an hourly, private Forgejo pull mirror of every owned, non-fork, non-archived repository, and starts only when the token is set |
+| `LLAMA_SERVER_IP` | Optional LAN address of the GPU server; when set, Hermes gets a `gpu-server` provider for its llama.cpp API, using `llama-api-key` and `llama-tls.crt` from the repository root |
 | `terraform/terraform.tfvars` | Non-secret Terraform inputs: `ssh_public_key`, `duckdns_subdomain`, `image_server_url`, and optional `hostname`, `freebox_storage_dir`, `lan_ip`, `freebox_public_ipv4`, sizing |
 
 ## Ports
