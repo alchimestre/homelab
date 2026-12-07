@@ -31,9 +31,10 @@
       register: data_filesystem
       changed_when: false
       failed_when: false
+      when: data_disk | length > 0
 
     - name: Format the data disk
-      when: data_filesystem.rc != 0
+      when: data_disk | length > 0 and data_filesystem.rc != 0
       block:
         - name: Read the data disk transport
           ansible.builtin.command:
@@ -58,6 +59,7 @@
         fstype: ext4
         opts: defaults,nofail
         state: mounted
+      when: data_disk | length > 0
 
     - name: Download the k3s installer
       ansible.builtin.get_url:

@@ -1,0 +1,38 @@
+- name: Build an Ubuntu Server USB installer that installs unattended
+  hosts: server
+  connection: local
+  gather_facts: false
+  vars:
+    usb_iso: "{{ cache_dir }}/autoinstall-{{ ubuntu_iso }}"
+  tasks:
+    - name: Create the cache directory
+      ansible.builtin.file:
+        path: "{{ cache_dir }}"
+        state: directory
+        mode: "0755"
+
+    - name: Download the Ubuntu ISO
+      ansible.builtin.get_url:
+        url: "{{ ubuntu_iso_url }}"
+        dest: "{{ cache_dir }}/{{ ubuntu_iso }}"
+        checksum: "sha256:{{ ubuntu_iso_sha256 }}"
+        mode: "0644"
+
+    - name: Render the install configuration
+      ansible.builtin.template:
+        src: user-data.j2
+        dest: "{{ cache_dir }}/autoinstall.yaml"
+        mode: "0644"
+
+    - name: Add the install configuration to the ISO
+      ansible.builtin.command:
+        cmd: >-
+          xorriso -indev {{ ubuntu_iso }} -outdev {{ usb_iso }}
+          -map autoinstall.yaml /autoinstall.yaml
+          -boot_image any replay
+        chdir: "{{ cache_dir }}"
+      changed_when: true
+
+    - name: Show the image to write
+      ansible.builtin.debug:
+        msg: "{{ usb_iso }}"

@@ -26,5 +26,7 @@ autoinstall:
         sudo: ALL=(ALL) NOPASSWD:ALL
         ssh_authorized_keys:
           - {{ lookup('file', ssh_public_key_file) }}
+{% if boot_server_url is defined %}
     phone_home:
       url: {{ boot_server_url }}/installed
+{% endif %}

@@ -2,7 +2,7 @@
 
 <img src="docs/assets/hero.svg" alt="homelab: a GPU server and a Freebox VM, installed from code" width="100%">
 
-Infrastructure as code for a GPU server that serves llama.cpp from single-node k3s, and for a Freebox VM that runs a Docker Compose stack. GPU server commands run from a Mac on the same wired network as the server.
+Infrastructure as code for a GPU server that serves llama.cpp from single-node k3s, and for a Freebox VM that runs a Docker Compose stack. GPU server commands run from a Mac; the network boot needs a boot server wired to the same network as the server.
 
 ## Parts
 
@@ -26,6 +26,7 @@ flowchart LR
 | Path | Purpose |
 |---|---|
 | `provision/install.yml` | Wakes the server and installs Ubuntu Server 24.04 unattended; erases the install disk |
+| `provision/usb.yml` | Builds an Ubuntu Server 24.04 ISO for a USB key that installs unattended after one confirmation; erases the install disk |
 | `provision/configure.yml` | Mounts the data disk, installs k3s, deploys `cluster/`, checks that llama.cpp sees the GPU, saves `kubeconfig`; safe to rerun |
 | `provision/group_vars/all.yml` | Settings shared by both playbooks |
 | `provision/inventory.example.yml` | Template for the untracked `provision/inventory.yml` |
@@ -43,8 +44,9 @@ flowchart LR
 | `mac_address` | `provision/inventory.yml` | none | Ethernet MAC address of the server, lowercase |
 | `ansible_user` | `provision/inventory.yml` | `ubuntu` | Login user, key-only SSH, passwordless sudo |
 | `install_disk` | `provision/group_vars/all.yml` | `/dev/nvme0n1` | Disk erased by every install |
-| `data_disk` | `provision/group_vars/all.yml` | `/dev/sda` | SATA disk formatted once, reused afterwards |
+| `data_disk` | `provision/group_vars/all.yml`, or per server in `provision/inventory.yml` | `/dev/sda` | SATA disk formatted once, reused afterwards; `""` leaves every SATA disk untouched and keeps storage on the install disk |
 | `ssh_public_key_file` | `provision/group_vars/all.yml` | `$HOME/.ssh/id_ed25519.pub` | Public key authorised for `ansible_user` |
+| `boot_server` | `provision/group_vars/all.yml`, or per server in `provision/inventory.yml` | `localhost` | Inventory host that answers the network boot; a Linux host also needs `cache_dir`, a writable folder with 3 GB free |
 | `gpu_time_slicing` | `provision/group_vars/all.yml` | `false` | Share the GPU between pods; rerun `provision/configure.yml` after changing it |
 | `gpu_time_slicing_shares` | `provision/group_vars/all.yml` | `2` | Number of pods that share the GPU when `gpu_time_slicing` is on; at least 2 |
 | `llama_model` | `provision/group_vars/all.yml` | `bartowski/Meta-Llama-3.1-8B-Instruct-GGUF:Q4_K_M` | Hugging Face repository and quantisation that llama.cpp downloads and serves |
@@ -78,7 +80,7 @@ flowchart LR
    ssh ubuntu@gpu-server sudo poweroff
    ```
 
-4. Install Ubuntu; the playbook returns when the installed system has booted.
+4. Install Ubuntu over the network; the playbook returns when the installed system has booted. To install from a USB key instead, follow "Install from a USB key", then continue at step 5.
 
    ```
    ansible-playbook provision/install.yml --ask-become-pass
@@ -94,6 +96,40 @@ flowchart LR
 
    ```
    export KUBECONFIG=$PWD/kubeconfig
+   ```
+
+## Install from a USB key
+
+1. Build the image.
+
+   ```
+   ansible-playbook provision/usb.yml
+   ```
+
+2. Find the key's disk number, `diskN`.
+
+   ```
+   diskutil list external physical
+   ```
+
+3. Unmount the key.
+
+   ```
+   diskutil unmountDisk /dev/diskN
+   ```
+
+4. Write the image; this erases the key.
+
+   ```
+   sudo dd if=provision/.cache/autoinstall-ubuntu-24.04.5-live-server-amd64.iso of=/dev/rdiskN bs=4m
+   ```
+
+5. Start the server from the key with its one-time boot menu, choosing the "UEFI:" entry of the key.
+6. Type `yes` when the installer asks to continue with autoinstall.
+7. Remove the key when the server restarts, then forget the SSH host key of the previous install.
+
+   ```
+   ssh-keygen -R "$(ansible-inventory --host gpu-server | jq -r '.ansible_host // "gpu-server"')"
    ```
 
 ## Use the GPU
@@ -132,7 +168,7 @@ flowchart LR
 
 - `provision/install.yml` erases `install_disk` on every run.
 - `provision/install.yml` answers only `mac_address`; every other machine on the network is ignored.
-- If `provision/install.yml` is interrupted, stop its boot server with `sudo pkill dnsmasq`; while it runs, the server reinstalls on every network boot.
+- If `provision/install.yml` is interrupted, stop its boot server with `sudo pkill dnsmasq` on `boot_server`; while it runs, the server reinstalls on every network boot.
 - `provision/configure.yml` formats `data_disk` only when no filesystem is labelled `k3s-storage`, and fails when `data_disk` is not a SATA device.
 - To force a fresh format of the data disk, rename its label first with `sudo e2label /dev/sda old`.
 - Only the llama.cpp model folder is reused after a reinstall; other volumes keep their files on the data disk but are not reattached.

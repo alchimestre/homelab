@@ -14,6 +14,7 @@ gpu_time_slicing_shares: 2
 llama_model: bartowski/Meta-Llama-3.1-8B-Instruct-GGUF:Q4_K_M
 llama_context_tokens: 8192
 
+boot_server: localhost
 http_port: 8080
 network_boot_timeout_seconds: 600
 install_timeout_seconds: 3600

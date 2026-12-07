@@ -1,60 +1,79 @@
 - name: Install Ubuntu Server over PXE
   hosts: server
-  connection: local
+  gather_facts: false
   vars:
-    boot_server_url: "http://{{ ansible_default_ipv4.address }}:{{ http_port }}"
-    http_log: "{{ cache_dir }}/http.log"
-    dnsmasq_pid_file: "{{ cache_dir }}/dnsmasq.pid"
+    boot_cache_dir: "{{ hostvars[boot_server].cache_dir | default(cache_dir) }}"
+    boot_server_facts: "{{ hostvars[boot_server].ansible_facts.default_ipv4 }}"
+    boot_server_url: "http://{{ boot_server_facts.address }}:{{ http_port }}"
+    http_log: "{{ boot_cache_dir }}/http.log"
+    dnsmasq_pid_file: "{{ boot_cache_dir }}/dnsmasq.pid"
   tasks:
-    - name: Create the cache directory
-      ansible.builtin.file:
-        path: "{{ cache_dir }}"
-        state: directory
-        mode: "0755"
+    - name: Read the network settings of the boot server
+      ansible.builtin.setup:
+        gather_subset: network
+      delegate_to: "{{ boot_server }}"
+      delegate_facts: true
 
-    - name: Download iPXE
-      ansible.builtin.get_url:
-        url: "{{ ipxe_url }}"
-        dest: "{{ cache_dir }}/ipxe.efi"
-        mode: "0644"
+    - name: Install dnsmasq on the boot server
+      ansible.builtin.package:
+        name: dnsmasq
+      become: true
+      delegate_to: "{{ boot_server }}"
+      when: boot_server != 'localhost'
 
-    - name: Download the Ubuntu ISO
-      ansible.builtin.get_url:
-        url: "{{ ubuntu_iso_url }}"
-        dest: "{{ cache_dir }}/{{ ubuntu_iso }}"
-        checksum: "sha256:{{ ubuntu_iso_sha256 }}"
-        mode: "0644"
+    - name: Prepare the install files
+      delegate_to: "{{ boot_server }}"
+      block:
+        - name: Create the cache directory
+          ansible.builtin.file:
+            path: "{{ boot_cache_dir }}"
+            state: directory
+            mode: "0755"
 
-    - name: Extract the kernel and initrd
-      ansible.builtin.command:
-        cmd: tar -xf {{ ubuntu_iso }} casper/vmlinuz casper/initrd
-        chdir: "{{ cache_dir }}"
-        creates: "{{ cache_dir }}/casper/initrd"
+        - name: Download iPXE
+          ansible.builtin.get_url:
+            url: "{{ ipxe_url }}"
+            dest: "{{ boot_cache_dir }}/ipxe.efi"
+            mode: "0644"
 
-    - name: Render the boot and install configuration
-      ansible.builtin.template:
-        src: "{{ item }}.j2"
-        dest: "{{ cache_dir }}/{{ item }}"
-        mode: "0644"
-      loop:
-        - autoexec.ipxe
-        - user-data
-        - dnsmasq.conf
+        - name: Download the Ubuntu ISO
+          ansible.builtin.get_url:
+            url: "{{ ubuntu_iso_url }}"
+            dest: "{{ boot_cache_dir }}/{{ ubuntu_iso }}"
+            checksum: "sha256:{{ ubuntu_iso_sha256 }}"
+            mode: "0644"
 
-    - name: Create the empty cloud-init files
-      ansible.builtin.copy:
-        content: ""
-        dest: "{{ cache_dir }}/{{ item }}"
-        mode: "0644"
-      loop:
-        - meta-data
-        - vendor-data
+        - name: Extract the kernel and initrd
+          ansible.builtin.command:
+            cmd: bsdtar -xf {{ ubuntu_iso }} casper/vmlinuz casper/initrd
+            chdir: "{{ boot_cache_dir }}"
+            creates: "{{ boot_cache_dir }}/casper/initrd"
+
+        - name: Render the boot and install configuration
+          ansible.builtin.template:
+            src: "{{ item }}.j2"
+            dest: "{{ boot_cache_dir }}/{{ item }}"
+            mode: "0644"
+          loop:
+            - autoexec.ipxe
+            - user-data
+            - dnsmasq.conf
+
+        - name: Create the empty cloud-init files
+          ansible.builtin.copy:
+            content: ""
+            dest: "{{ boot_cache_dir }}/{{ item }}"
+            mode: "0644"
+          loop:
+            - meta-data
+            - vendor-data
 
     - name: Serve the install
+      delegate_to: "{{ boot_server }}"
       block:
         - name: Start the HTTP server
           ansible.builtin.shell:
-            cmd: "{{ ansible_playbook_python }} -m http.server {{ http_port }} --directory {{ cache_dir }} > {{ http_log }} 2>&1"
+            cmd: "{{ hostvars[boot_server].ansible_facts.python.executable }} -m http.server {{ http_port }} --directory {{ boot_cache_dir }} > {{ http_log }} 2>&1"
           async: "{{ install_timeout_seconds }}"
           poll: 0
           changed_when: true
@@ -63,7 +82,7 @@
           block:
             - name: Start dnsmasq
               ansible.builtin.command:
-                cmd: dnsmasq --conf-file={{ cache_dir }}/dnsmasq.conf
+                cmd: dnsmasq --conf-file={{ boot_cache_dir }}/dnsmasq.conf
               become: true
               changed_when: true
 
@@ -89,13 +108,14 @@
             path: "{{ http_log }}"
             search_regex: POST /installed
             timeout: "{{ install_timeout_seconds }}"
-
-        - name: Forget the SSH host key of the previous install
-          ansible.builtin.known_hosts:
-            name: "{{ inventory_hostname }}"
-            state: absent
       always:
         - name: Stop the HTTP server
           ansible.builtin.command:
             cmd: pkill -f "http.server {{ http_port }}"
           changed_when: true
+
+    - name: Forget the SSH host key of the previous install
+      ansible.builtin.known_hosts:
+        name: "{{ inventory_hostname }}"
+        state: absent
+      delegate_to: localhost
