@@ -49,9 +49,9 @@ flowchart LR
 | `boot_server` | `provision/group_vars/all.yml`, or per server in `provision/inventory.yml` | `localhost` | Inventory host that answers the network boot; a Linux host also needs `cache_dir`, a writable folder with 3 GB free |
 | `gpu_time_slicing` | `provision/group_vars/all.yml` | `false` | Share the GPU between pods; rerun `provision/configure.yml` after changing it |
 | `gpu_time_slicing_shares` | `provision/group_vars/all.yml` | `2` | Number of pods that share the GPU when `gpu_time_slicing` is on; at least 2 |
-| `llama_model` | `provision/group_vars/all.yml` | `bartowski/Meta-Llama-3.1-8B-Instruct-GGUF:Q4_K_M` | Hugging Face repository and quantisation that llama.cpp downloads and serves |
-| `llama_context_tokens` | `provision/group_vars/all.yml` | `8192` | Context size; larger values use more GPU memory |
-| `llama_server_args` | `provision/group_vars/all.yml`, or per server in `provision/inventory.yml` | `[]` | Extra `llama-server` options, one list item per word; never `--host` or `--port` |
+| `llama_model` | `provision/group_vars/all.yml` | `unsloth/Qwen4-35B-A3B-GGUF:UD-Q4_K_XL` | Hugging Face repository and quantisation that llama.cpp downloads and serves; needs 32 GB of RAM |
+| `llama_context_tokens` | `provision/group_vars/all.yml` | `131072` | Context size; larger values use more GPU memory |
+| `llama_server_args` | `provision/group_vars/all.yml`, or per server in `provision/inventory.yml` | Expert weights on the CPU, flash attention, Jinja chat template | Extra `llama-server` options, one list item per word; never `--host` or `--port`; the default fits an 8 GB GPU |
 
 ## Firmware setup (once, at the server)
 

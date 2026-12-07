@@ -11,9 +11,9 @@ data_disk_mount: /var/lib/rancher/k3s/storage
 ssh_public_key_file: "{{ lookup('env', 'HOME') }}/.ssh/id_ed25519.pub"
 gpu_time_slicing: false
 gpu_time_slicing_shares: 2
-llama_model: bartowski/Meta-Llama-3.1-8B-Instruct-GGUF:Q4_K_M
-llama_context_tokens: 8192
-llama_server_args: []
+llama_model: unsloth/Qwen4-35B-A3B-GGUF:UD-Q4_K_XL
+llama_context_tokens: 131072
+llama_server_args: [--load-mode, mmap, --lazy-mode, "on", -ot, per_layer_token_embd=CPU, -ngl, "99", --n-cpu-moe, "99", -fa, "on", --spec-draft-n-max, "2", --jinja]
 
 boot_server: localhost
 http_port: 8080
