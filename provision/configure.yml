@@ -7,6 +7,8 @@
     kubeconfig_mode: "0600"
     gpu_ready_retries: 60
     gpu_ready_delay_seconds: 30
+    manifest_apply_retries: 30
+    manifest_apply_delay_seconds: 2
     llama_rollout_timeout_seconds: 1800
     llama_api_key_file: "{{ playbook_dir }}/../llama-api-key"
     llama_api_key_length: 32
@@ -152,6 +154,17 @@
       until: schedulable_gpus.stdout | int == expected_gpus | int
       retries: "{{ gpu_ready_retries }}"
       delay: "{{ gpu_ready_delay_seconds }}"
+
+    - name: Wait for k3s to apply the llama.cpp manifest
+      ansible.builtin.shell:
+        cmd: >-
+          test "$(k3s kubectl -n kube-system get addon llama-cpp -o jsonpath='{.spec.checksum}')"
+          = "$(sha256sum < /var/lib/rancher/k3s/server/manifests/llama-cpp.yaml | cut -d ' ' -f 1)"
+      register: llama_manifest_applied
+      until: llama_manifest_applied.rc == 0
+      retries: "{{ manifest_apply_retries }}"
+      delay: "{{ manifest_apply_delay_seconds }}"
+      changed_when: false
 
     - name: Wait for llama.cpp to download and load the model
       ansible.builtin.command:

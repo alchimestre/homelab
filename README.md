@@ -51,6 +51,7 @@ flowchart LR
 | `gpu_time_slicing_shares` | `provision/group_vars/all.yml` | `2` | Number of pods that share the GPU when `gpu_time_slicing` is on; at least 2 |
 | `llama_model` | `provision/group_vars/all.yml` | `bartowski/Meta-Llama-3.1-8B-Instruct-GGUF:Q4_K_M` | Hugging Face repository and quantisation that llama.cpp downloads and serves |
 | `llama_context_tokens` | `provision/group_vars/all.yml` | `8192` | Context size; larger values use more GPU memory |
+| `llama_server_args` | `provision/group_vars/all.yml`, or per server in `provision/inventory.yml` | `[]` | Extra `llama-server` options, one list item per word; never `--host` or `--port` |
 
 ## Firmware setup (once, at the server)
 

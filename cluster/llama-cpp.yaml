@@ -28,7 +28,7 @@ spec:
     spec:
       containers:
         - name: llama-server
-          image: ghcr.io/ggml-org/llama.cpp:server-cuda-v1.1.0
+          image: ghcr.io/ggml-org/llama.cpp:server-cuda-v1.1.1
           args:
             - --hf-repo
             - "{{ llama_model }}"
@@ -39,6 +39,9 @@ spec:
             - /tls/tls.crt
             - --ssl-key-file
             - /tls/tls.key
+{% for arg in llama_server_args %}
+            - "{{ arg }}"
+{% endfor %}
           env:
             - name: LLAMA_CACHE
               value: /models
