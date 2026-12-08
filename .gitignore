@@ -4,3 +4,4 @@ kubeconfig
 llama-api-key
 llama-tls.crt
 llama-tls.key
+.tool-versions
