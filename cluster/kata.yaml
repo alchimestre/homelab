@@ -1,0 +1,15 @@
+apiVersion: helm.cattle.io/v1
+kind: HelmChart
+metadata:
+  name: kata-deploy
+  namespace: kube-system
+spec:
+  chart: oci://ghcr.io/kata-containers/kata-deploy-charts/kata-deploy
+  version: 4.4.0
+  targetNamespace: kube-system
+  valuesContent: |-
+    k8sDistribution: k3s
+    shims:
+      disableAll: true
+      qemu-runtime-rs:
+        enabled: true

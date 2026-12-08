@@ -1,0 +1,20 @@
+apiVersion: helm.cattle.io/v1
+kind: HelmChart
+metadata:
+  name: cilium
+  namespace: kube-system
+spec:
+  repo: https://helm.cilium.io/
+  chart: cilium
+  version: 1.20.5
+  targetNamespace: kube-system
+  # Without bootstrap the install job waits for a pod network that only this chart provides.
+  bootstrap: true
+  valuesContent: |-
+    ipam:
+      operator:
+        # Must equal the k3s cluster CIDR, or pods get addresses the node does not route.
+        clusterPoolIPv4PodCIDRList:
+          - 10.42.0.0/16
+    operator:
+      replicas: 1

@@ -63,6 +63,14 @@
         state: mounted
       when: data_disk | length > 0
 
+    - name: Load the kernel modules Kata Containers needs
+      community.general.modprobe:
+        name: "{{ item }}"
+        persistent: present
+      loop:
+        - vhost_vsock
+        - vhost_net
+
     - name: Download the k3s installer
       ansible.builtin.get_url:
         url: https://get.k3s.io
@@ -75,6 +83,8 @@
         creates: /usr/local/bin/k3s
       environment:
         INSTALL_K3S_VERSION: "{{ k3s_version }}"
+        # Cilium in cluster/cilium.yaml replaces the built-in flannel and network policy controller.
+        INSTALL_K3S_EXEC: --flannel-backend=none --disable-network-policy
 
     - name: Wait for the cluster credentials
       ansible.builtin.wait_for:
