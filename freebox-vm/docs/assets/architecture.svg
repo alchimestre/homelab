@@ -3,74 +3,74 @@
   <desc id="desc">image, terraform and ansible build and deploy a VM on the Freebox. The VM runs a Docker Compose stack of Traefik, Forgejo, forgejo-mirror, Hermes Agent, alchiviz and FileBrowser Quantum, with external services around it.</desc>
   <defs>
     <marker id="arrow" markerWidth="10" markerHeight="10" refX="9" refY="5" orient="auto">
-      <path d="M0,0 L10,5 L0,10 z" fill="#8b949e"/>
+      <path d="M0,0 L10,5 L0,10 z" fill="#8a8f98"/>
     </marker>
   </defs>
-  <rect x="0" y="0" width="1200" height="640" rx="24" fill="#0d1117" stroke="#30363d" stroke-width="2"/>
+  <rect width="1200" height="640" rx="24" fill="#0b0d10"/>
   <g font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif">
-    <text x="40" y="50" font-size="22" fill="#8b949e">Build and deploy</text>
+    <text x="40" y="50" font-size="22" fill="#8a8f98">Build and deploy</text>
 
-    <rect x="40" y="70" width="340" height="110" rx="12" fill="#161b22" stroke="#30363d" stroke-width="2"/>
-    <text x="60" y="112" font-size="24" font-weight="700" fill="#58a6ff">image/</text>
-    <text x="60" y="148" font-size="20" fill="#c9d1d9">mkosi builds the VM disk</text>
+    <rect x="40" y="70" width="340" height="110" rx="12" fill="#14181d" stroke="#2a2f36" stroke-width="2"/>
+    <text x="60" y="112" font-size="24" font-weight="700" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" fill="#f2f0eb">image/</text>
+    <text x="60" y="148" font-size="20" fill="#f2f0eb">mkosi builds the VM disk</text>
 
-    <rect x="40" y="230" width="340" height="110" rx="12" fill="#161b22" stroke="#30363d" stroke-width="2"/>
-    <text x="60" y="272" font-size="24" font-weight="700" fill="#58a6ff">terraform/</text>
-    <text x="60" y="308" font-size="20" fill="#c9d1d9">VM, DHCP lease, DuckDNS record</text>
+    <rect x="40" y="230" width="340" height="110" rx="12" fill="#14181d" stroke="#2a2f36" stroke-width="2"/>
+    <text x="60" y="272" font-size="24" font-weight="700" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" fill="#f2f0eb">terraform/</text>
+    <text x="60" y="308" font-size="20" fill="#f2f0eb">VM, DHCP lease, DuckDNS record</text>
 
-    <rect x="40" y="390" width="340" height="110" rx="12" fill="#161b22" stroke="#30363d" stroke-width="2"/>
-    <text x="60" y="432" font-size="24" font-weight="700" fill="#58a6ff">ansible/</text>
-    <text x="60" y="468" font-size="20" fill="#c9d1d9">deploys stack/ to /opt/stack</text>
+    <rect x="40" y="390" width="340" height="110" rx="12" fill="#14181d" stroke="#2a2f36" stroke-width="2"/>
+    <text x="60" y="432" font-size="24" font-weight="700" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" fill="#f2f0eb">ansible/</text>
+    <text x="60" y="468" font-size="20" fill="#f2f0eb">deploys stack/ to /opt/stack</text>
 
-    <line x1="210" y1="180" x2="210" y2="228" stroke="#8b949e" stroke-width="2" marker-end="url(#arrow)"/>
-    <line x1="210" y1="340" x2="210" y2="388" stroke="#8b949e" stroke-width="2" marker-end="url(#arrow)"/>
-    <line x1="380" y1="285" x2="478" y2="285" stroke="#8b949e" stroke-width="2" marker-end="url(#arrow)"/>
-    <line x1="380" y1="445" x2="498" y2="445" stroke="#8b949e" stroke-width="2" marker-end="url(#arrow)"/>
+    <line x1="210" y1="180" x2="210" y2="228" stroke="#8a8f98" stroke-width="2" marker-end="url(#arrow)"/>
+    <line x1="210" y1="340" x2="210" y2="388" stroke="#8a8f98" stroke-width="2" marker-end="url(#arrow)"/>
+    <line x1="380" y1="285" x2="478" y2="285" stroke="#8a8f98" stroke-width="2" marker-end="url(#arrow)"/>
+    <line x1="380" y1="445" x2="498" y2="445" stroke="#8a8f98" stroke-width="2" marker-end="url(#arrow)"/>
 
-    <rect x="480" y="40" width="680" height="500" rx="16" fill="none" stroke="#58a6ff" stroke-width="2"/>
-    <text x="500" y="76" font-size="24" font-weight="700" fill="#58a6ff">Freebox</text>
+    <rect x="480" y="40" width="680" height="500" rx="16" fill="none" stroke="#8a8f98" stroke-width="2"/>
+    <text x="500" y="76" font-size="24" font-weight="700" fill="#8a8f98">Freebox</text>
 
-    <rect x="500" y="96" width="640" height="424" rx="12" fill="#0d1117" stroke="#30363d" stroke-width="2"/>
-    <text x="520" y="130" font-size="22" fill="#c9d1d9">Arch Linux ARM VM (aarch64), Docker Compose</text>
+    <rect x="500" y="96" width="640" height="424" rx="12" fill="#0b0d10" stroke="#2a2f36" stroke-width="2"/>
+    <text x="520" y="130" font-size="22" fill="#f2f0eb">Arch Linux ARM VM (aarch64), Docker Compose</text>
 
-    <rect x="520" y="146" width="300" height="110" rx="10" fill="#161b22" stroke="#238636" stroke-width="2"/>
-    <text x="540" y="188" font-size="24" font-weight="700" fill="#f0f6fc">Traefik</text>
-    <text x="540" y="224" font-size="20" fill="#8b949e">Ports 80, 443</text>
-    <text x="540" y="246" font-size="20" fill="#8b949e">TLS via Let's Encrypt</text>
+    <rect x="520" y="146" width="300" height="110" rx="10" fill="#14181d" stroke="#f2f0eb" stroke-width="2"/>
+    <text x="540" y="188" font-size="24" font-weight="700" fill="#f2f0eb">Traefik</text>
+    <text x="540" y="224" font-size="20" fill="#8a8f98">Ports 80, 443</text>
+    <text x="540" y="246" font-size="20" fill="#8a8f98">TLS via Let's Encrypt</text>
 
-    <rect x="840" y="146" width="300" height="110" rx="10" fill="#161b22" stroke="#1f6feb" stroke-width="2"/>
-    <text x="860" y="188" font-size="24" font-weight="700" fill="#f0f6fc">Forgejo</text>
-    <text x="860" y="224" font-size="20" fill="#8b949e">SSH on port 2222</text>
-    <text x="860" y="246" font-size="20" fill="#8b949e">git.STACK_DOMAIN</text>
+    <rect x="840" y="146" width="300" height="110" rx="10" fill="#14181d" stroke="#2a2f36" stroke-width="2"/>
+    <text x="860" y="188" font-size="24" font-weight="700" fill="#f2f0eb">Forgejo</text>
+    <text x="860" y="224" font-size="20" fill="#8a8f98">SSH on port 2222</text>
+    <text x="860" y="246" font-size="20" fill="#8a8f98">git.STACK_DOMAIN</text>
 
-    <rect x="840" y="276" width="300" height="110" rx="10" fill="#161b22" stroke="#d29922" stroke-width="2"/>
-    <text x="860" y="318" font-size="24" font-weight="700" fill="#f0f6fc">forgejo-mirror</text>
-    <text x="860" y="354" font-size="20" fill="#8b949e">Hourly GitHub mirrors</text>
-    <text x="860" y="376" font-size="20" fill="#8b949e">Private Forgejo copies</text>
+    <rect x="840" y="276" width="300" height="110" rx="10" fill="#14181d" stroke="#2a2f36" stroke-width="2"/>
+    <text x="860" y="318" font-size="24" font-weight="700" fill="#f2f0eb">forgejo-mirror</text>
+    <text x="860" y="354" font-size="20" fill="#8a8f98">Hourly GitHub mirrors</text>
+    <text x="860" y="376" font-size="20" fill="#8a8f98">Private Forgejo copies</text>
 
-    <rect x="520" y="276" width="300" height="110" rx="10" fill="#161b22" stroke="#f78166" stroke-width="2"/>
-    <text x="540" y="318" font-size="24" font-weight="700" fill="#f0f6fc">Hermes Agent</text>
-    <text x="540" y="354" font-size="20" fill="#8b949e">hermes.STACK_DOMAIN</text>
-    <text x="540" y="376" font-size="20" fill="#8b949e">Claude Code, 1 at a time</text>
+    <rect x="520" y="276" width="300" height="110" rx="10" fill="#14181d" stroke="#2a2f36" stroke-width="2"/>
+    <text x="540" y="318" font-size="24" font-weight="700" fill="#f2f0eb">Hermes Agent</text>
+    <text x="540" y="354" font-size="20" fill="#8a8f98">hermes.STACK_DOMAIN</text>
+    <text x="540" y="376" font-size="20" fill="#8a8f98">Claude Code, 1 at a time</text>
 
-    <rect x="520" y="406" width="300" height="110" rx="10" fill="#161b22" stroke="#a371f7" stroke-width="2"/>
-    <text x="540" y="448" font-size="24" font-weight="700" fill="#f0f6fc">alchiviz</text>
-    <text x="540" y="484" font-size="20" fill="#8b949e">viz.STACK_DOMAIN</text>
-    <text x="540" y="506" font-size="20" fill="#8b949e">Built from GitHub main</text>
+    <rect x="520" y="406" width="300" height="110" rx="10" fill="#14181d" stroke="#2a2f36" stroke-width="2"/>
+    <text x="540" y="448" font-size="24" font-weight="700" fill="#f2f0eb">alchiviz</text>
+    <text x="540" y="484" font-size="20" fill="#8a8f98">viz.STACK_DOMAIN</text>
+    <text x="540" y="506" font-size="20" fill="#8a8f98">Built from GitHub main</text>
 
-    <rect x="840" y="406" width="300" height="110" rx="10" fill="#161b22" stroke="#39c5cf" stroke-width="2"/>
-    <text x="860" y="448" font-size="24" font-weight="700" fill="#f0f6fc">FileBrowser Quantum</text>
-    <text x="860" y="484" font-size="20" fill="#8b949e">files.STACK_DOMAIN</text>
-    <text x="860" y="506" font-size="20" fill="#8b949e">VM folder, Freebox share</text>
+    <rect x="840" y="406" width="300" height="110" rx="10" fill="#14181d" stroke="#2a2f36" stroke-width="2"/>
+    <text x="860" y="448" font-size="24" font-weight="700" fill="#f2f0eb">FileBrowser Quantum</text>
+    <text x="860" y="484" font-size="20" fill="#8a8f98">files.STACK_DOMAIN</text>
+    <text x="860" y="506" font-size="20" fill="#8a8f98">VM folder, Freebox share</text>
 
-    <text x="480" y="572" font-size="20" fill="#8b949e">External</text>
-    <rect x="480" y="582" width="150" height="44" rx="8" fill="#161b22" stroke="#30363d" stroke-width="2"/>
-    <text x="555" y="611" font-size="20" text-anchor="middle" fill="#c9d1d9">Let's Encrypt</text>
-    <rect x="653" y="582" width="150" height="44" rx="8" fill="#161b22" stroke="#30363d" stroke-width="2"/>
-    <text x="728" y="611" font-size="20" text-anchor="middle" fill="#c9d1d9">DuckDNS</text>
-    <rect x="826" y="582" width="150" height="44" rx="8" fill="#161b22" stroke="#30363d" stroke-width="2"/>
-    <text x="901" y="611" font-size="20" text-anchor="middle" fill="#c9d1d9">GitHub</text>
-    <rect x="999" y="582" width="150" height="44" rx="8" fill="#161b22" stroke="#30363d" stroke-width="2"/>
-    <text x="1074" y="611" font-size="20" text-anchor="middle" fill="#c9d1d9">Claude</text>
+    <text x="480" y="572" font-size="20" fill="#8a8f98">External</text>
+    <rect x="480" y="582" width="150" height="44" rx="8" fill="#14181d" stroke="#2a2f36" stroke-width="2"/>
+    <text x="555" y="611" font-size="20" text-anchor="middle" fill="#f2f0eb">Let's Encrypt</text>
+    <rect x="653" y="582" width="150" height="44" rx="8" fill="#14181d" stroke="#2a2f36" stroke-width="2"/>
+    <text x="728" y="611" font-size="20" text-anchor="middle" fill="#f2f0eb">DuckDNS</text>
+    <rect x="826" y="582" width="150" height="44" rx="8" fill="#14181d" stroke="#2a2f36" stroke-width="2"/>
+    <text x="901" y="611" font-size="20" text-anchor="middle" fill="#f2f0eb">GitHub</text>
+    <rect x="999" y="582" width="150" height="44" rx="8" fill="#14181d" stroke="#2a2f36" stroke-width="2"/>
+    <text x="1074" y="611" font-size="20" text-anchor="middle" fill="#f2f0eb">Claude</text>
   </g>
 </svg>
