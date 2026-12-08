@@ -65,6 +65,13 @@
         - vhost_vsock
         - vhost_net
 
+    # The kubelet opens one inotify instance per followed container log; Alloy follows every container.
+    - name: Raise the inotify instance limit
+      ansible.posix.sysctl:
+        name: fs.inotify.max_user_instances
+        value: "8192"
+        sysctl_file: /etc/sysctl.d/90-inotify.conf
+
     - name: Download the k3s installer
       ansible.builtin.get_url:
         url: https://get.k3s.io
