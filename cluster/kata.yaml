@@ -1,15 +1,29 @@
-apiVersion: helm.cattle.io/v1
-kind: HelmChart
+apiVersion: argoproj.io/v1alpha1
+kind: Application
 metadata:
   name: kata-deploy
-  namespace: kube-system
+  namespace: argocd
 spec:
-  chart: oci://ghcr.io/kata-containers/kata-deploy-charts/kata-deploy
-  version: 4.4.0
-  targetNamespace: kube-system
-  valuesContent: |-
-    k8sDistribution: k3s
-    shims:
-      disableAll: true
-      qemu-runtime-rs:
-        enabled: true
+  project: default
+  source:
+    # Argo CD takes an OCI chart without the oci:// prefix.
+    repoURL: ghcr.io/kata-containers/kata-deploy-charts
+    chart: kata-deploy
+    targetRevision: 4.4.0
+    helm:
+      releaseName: kata-deploy
+      valuesObject:
+        k8sDistribution: k3s
+        shims:
+          disableAll: true
+          qemu-runtime-rs:
+            enabled: true
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: kube-system
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
+    syncOptions:
+      - ServerSideApply=true

@@ -28,6 +28,8 @@
     freebox_smb_hidden_dir: "{{ lookup('ansible.builtin.env', 'FREEBOX_SMB_HIDDEN_DIR', default=Undefined) }}"
     llama_server_ip: "{{ lookup('ansible.builtin.env', 'LLAMA_SERVER_IP') }}"
     grafana_port: 3000
+    # Equals argocd_http_port in provision/group_vars/all.yml.
+    argocd_port: 8081
     llama_files_dir: "{{ playbook_dir }}/../../.."
     hermes_llama_settings:
       providers:
@@ -86,14 +88,14 @@
         state: directory
         mode: "0755"
 
-    - name: Route grafana.STACK_DOMAIN to the GPU server's Grafana
+    - name: Route grafana.STACK_DOMAIN and argo.STACK_DOMAIN to the GPU server
       ansible.builtin.template:
         src: gpu-server-routes.yml.j2
         dest: "{{ stack_dir }}/traefik/gpu-server.yml"
         mode: "0644"
       when: llama_server_ip | length > 0
 
-    - name: Remove the Grafana route when no GPU server is set
+    - name: Remove the GPU server routes when no GPU server is set
       ansible.builtin.file:
         path: "{{ stack_dir }}/traefik/gpu-server.yml"
         state: absent

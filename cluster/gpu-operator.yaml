@@ -16,23 +16,35 @@ data:
       timeSlicing:
         resources:
           - name: nvidia.com/gpu
-            replicas: {{ gpu_time_slicing_shares | int }}
+            replicas: 2
 ---
-apiVersion: helm.cattle.io/v1
-kind: HelmChart
+apiVersion: argoproj.io/v1alpha1
+kind: Application
 metadata:
   name: gpu-operator
-  namespace: kube-system
+  namespace: argocd
 spec:
-  repo: https://helm.ngc.nvidia.com/nvidia
-  chart: gpu-operator
-  version: v26.7.3
-  targetNamespace: gpu-operator
-  valuesContent: |-
-    toolkit:
-      env:
-        - name: CONTAINERD_SOCKET
-          value: /run/k3s/containerd/containerd.sock
-    devicePlugin:
-      config:
-        name: time-slicing
+  project: default
+  source:
+    repoURL: https://helm.ngc.nvidia.com/nvidia
+    chart: gpu-operator
+    targetRevision: v26.7.3
+    helm:
+      releaseName: gpu-operator
+      valuesObject:
+        toolkit:
+          env:
+            - name: CONTAINERD_SOCKET
+              value: /run/k3s/containerd/containerd.sock
+        devicePlugin:
+          config:
+            name: time-slicing
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: gpu-operator
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
+    syncOptions:
+      - CreateNamespace=true

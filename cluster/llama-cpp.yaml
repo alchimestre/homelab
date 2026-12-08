@@ -1,16 +1,8 @@
-apiVersion: v1
-kind: Secret
-metadata:
-  name: llama-cpp-tls
-type: kubernetes.io/tls
-data:
-  tls.crt: {{ lookup('file', llama_tls_cert_file) | b64encode }}
-  tls.key: {{ lookup('file', llama_tls_key_file) | b64encode }}
----
 apiVersion: apps/v1
 kind: Deployment
 metadata:
   name: llama-cpp
+  namespace: default
 spec:
   # Recreate: a rolling update would wait forever for the GPU the old pod still holds.
   strategy:
@@ -22,31 +14,45 @@ spec:
     metadata:
       labels:
         app: llama-cpp
-      annotations:
-        # Restarts the pod when the certificate changes; updating the Secret alone does not.
-        tls-certificate-sha256: "{{ lookup('file', llama_tls_cert_file) | hash('sha256') }}"
     spec:
       containers:
         - name: llama-server
           image: ghcr.io/ggml-org/llama.cpp:server-cuda-v1.1.1
           args:
+            # Hugging Face repository and quantisation; needs 32 GB of RAM.
             - --hf-repo
-            - "{{ llama_model }}"
+            - unsloth/Qwen4-35B-A3B-GGUF:UD-Q4_K_XL
             # Without --ctx-size the server reserves the model's full context, which can exceed the GPU memory.
             - --ctx-size
-            - "{{ llama_context_tokens | int }}"
+            - "131072"
             - --ssl-cert-file
             - /tls/tls.crt
             - --ssl-key-file
             - /tls/tls.key
-{% for arg in llama_server_args %}
-            - "{{ arg }}"
-{% endfor %}
+            # Never --host or --port; these fit an 8 GB GPU.
+            - --load-mode
+            - mmap
+            - --lazy-mode
+            - "on"
+            - -ot
+            - per_layer_token_embd=CPU
+            - -ngl
+            - "99"
+            - --n-cpu-moe
+            - "99"
+            - -fa
+            - "on"
+            - --spec-draft-n-max
+            - "2"
+            - --jinja
           env:
             - name: LLAMA_CACHE
               value: /models
             - name: LLAMA_API_KEY
-              value: "{{ llama_api_key }}"
+              valueFrom:
+                secretKeyRef:
+                  name: llama-cpp-api-key
+                  key: api-key
           ports:
             - containerPort: 8080
           readinessProbe:
@@ -77,6 +83,7 @@ apiVersion: v1
 kind: Service
 metadata:
   name: llama-cpp
+  namespace: default
 spec:
   # LoadBalancer: k3s ServiceLB publishes the port on the server's own address.
   type: LoadBalancer

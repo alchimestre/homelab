@@ -6,7 +6,7 @@ Infrastructure as code for a GPU server that serves llama.cpp from single-node k
 
 | Part | Paths | What runs | Guide |
 |---|---|---|---|
-| 🖥️ GPU server | `provision/`, `cluster/` | Ubuntu Server 24.04, k3s, Cilium, Kata Containers, cert-manager, Loki, NVIDIA GPU Operator, llama.cpp | This page |
+| 🖥️ GPU server | `provision/`, `bootstrap/`, `cluster/` | Ubuntu Server 24.04, k3s, Cilium, Argo CD, Kata Containers, cert-manager, Loki, NVIDIA GPU Operator, llama.cpp | This page |
 | 📦 Freebox VM | `freebox-vm/` | Traefik, Forgejo, Hermes Agent, alchiviz, FileBrowser Quantum | [`freebox-vm/README.md`](freebox-vm/README.md) |
 
 ## How the GPU server is built
@@ -14,12 +14,16 @@ Infrastructure as code for a GPU server that serves llama.cpp from single-node k
 ```mermaid
 flowchart LR
   mac["Mac: Ansible"] -- "wake-on-LAN, PXE or USB key" --> ubuntu["Ubuntu Server 24.04"]
+  mac -- "bootstrap/" --> argocd
+  github["GitHub: cluster/"] --> argocd
   subgraph server["GPU server"]
-    ubuntu --> k3s["k3s"]
-    k3s --> platform["Cilium, Kata, cert-manager, Loki"]
-    k3s --> operator["NVIDIA GPU Operator"] --> llama["llama.cpp, HTTPS on port 8080"]
+    ubuntu --> k3s["k3s, Cilium"] --> argocd["Argo CD"]
+    argocd --> platform["Kata, cert-manager, Loki"]
+    argocd --> operator["NVIDIA GPU Operator"] --> llama["llama.cpp, HTTPS on port 8080"]
   end
 ```
+
+Ansible installs k3s, Cilium, Argo CD and the Secrets kept out of Git; Argo CD then applies every file in `cluster/` on the `main` branch of GitHub, so a change to `cluster/` takes effect once it is pushed.
 
 ## 1. Firmware setup (once, at the server)
 
@@ -102,7 +106,13 @@ flowchart LR
 6. Print the Grafana password of user `admin`; Grafana is at `https://grafana.STACK_DOMAIN` once the Freebox VM sets `LLAMA_SERVER_IP`, see [`freebox-vm/README.md`](freebox-vm/README.md).
 
    ```sh
-   kubectl -n logging get secret grafana -o jsonpath='{.data.admin-password}' | base64 -d
+   cat grafana-admin-password
+   ```
+
+7. Print the Argo CD password of user `admin`; Argo CD is at `https://argo.STACK_DOMAIN` under the same condition.
+
+   ```sh
+   kubectl -n argocd get secret argocd-initial-admin-secret -o jsonpath='{.data.password}' | base64 -d
    ```
 
 ## Install from a USB key
@@ -150,11 +160,10 @@ flowchart LR
 | `data_disk` | `provision/group_vars/all.yml`, or per server in `provision/inventory.yml` | `/dev/sda` | SATA disk formatted once, reused afterwards; `""` leaves every SATA disk untouched and keeps storage on the install disk |
 | `ssh_public_key_file` | `provision/group_vars/all.yml` | `$HOME/.ssh/id_ed25519.pub` | Public key authorised for `ansible_user` |
 | `boot_server` | `provision/group_vars/all.yml`, or per server in `provision/inventory.yml` | `localhost` | Inventory host that answers the network boot; a Linux host also needs `cache_dir`, a writable folder with 3 GB free |
-| `gpu_time_slicing` | `provision/group_vars/all.yml` | `false` | Share the GPU between pods; rerun `provision/configure.yml` after changing it |
-| `gpu_time_slicing_shares` | `provision/group_vars/all.yml` | `2` | Number of pods that share the GPU when `gpu_time_slicing` is on; at least 2 |
-| `llama_model` | `provision/group_vars/all.yml` | `unsloth/Qwen4-35B-A3B-GGUF:UD-Q4_K_XL` | Hugging Face repository and quantisation that llama.cpp downloads and serves; needs 32 GB of RAM |
-| `llama_context_tokens` | `provision/group_vars/all.yml` | `131072` | Context size; larger values use more GPU memory |
-| `llama_server_args` | `provision/group_vars/all.yml`, or per server in `provision/inventory.yml` | Expert weights on the CPU, flash attention, Jinja chat template | Extra `llama-server` options, one list item per word; never `--host` or `--port`; the default fits an 8 GB GPU |
+| `gpu_time_slicing` | `provision/group_vars/all.yml` | `false` | Share the GPU between pods, in as many shares as `replicas` in `cluster/gpu-operator.yaml`; rerun `provision/configure.yml` after changing it |
+| `argocd_domain` | `provision/group_vars/all.yml`, or per server in `provision/inventory.yml` | `argocd.example.com` | Public name of Argo CD, used in the links it generates |
+| `argocd_repo_url`, `argocd_revision` | `provision/group_vars/all.yml` | `git@github.com:alchimestre/homelab.git`, `main` | Repository and branch Argo CD reads `cluster/` from |
+| `argocd_http_port` | `provision/group_vars/all.yml` | `8081` | Port of the server that publishes the Argo CD UI over HTTP; equals `argocd_port` in `freebox-vm/ansible/playbooks/stack.yml` |
 
 ## Files
 
@@ -164,21 +173,29 @@ flowchart LR
 |---|---|
 | `provision/install.yml` | Wakes the server and installs Ubuntu Server 24.04 unattended; erases the install disk |
 | `provision/usb.yml` | Builds an Ubuntu Server 24.04 ISO for a USB key that installs unattended after one confirmation; erases the install disk |
-| `provision/configure.yml` | Mounts the data disk, installs k3s without its built-in network plugin, deploys `cluster/`, checks that llama.cpp sees the GPU, saves `kubeconfig`; safe to rerun |
+| `provision/configure.yml` | Mounts the data disk, installs k3s without its built-in network plugin, deploys `bootstrap/`, waits for Argo CD to sync `cluster/`, checks that llama.cpp sees the GPU, saves `kubeconfig`; safe to rerun |
 | `provision/group_vars/all.yml` | Settings shared by both playbooks |
 | `provision/inventory.example.yml` | Template for the untracked `provision/inventory.yml` |
 | `Brewfile` | Tools the steps above need |
 
-### Cluster, deployed by `provision/configure.yml`
+### Bootstrap, deployed by `provision/configure.yml`
 
 | Path | Purpose |
 |---|---|
-| `cluster/cilium.yaml` | Cilium, the pod network and network policy enforcer |
+| `bootstrap/cilium.yaml` | Cilium, the pod network and network policy enforcer |
+| `bootstrap/argocd.yaml` | Argo CD, its UI published over HTTP on port 8081 of the server, and the deploy key it reads GitHub with |
+| `bootstrap/secrets.yaml` | Secrets kept out of Git: llama.cpp API key and certificate, Grafana admin password |
+| `bootstrap/root/apps.yaml` | Application `cluster`, which makes Argo CD apply `cluster/` |
+
+### Cluster, applied by Argo CD from GitHub
+
+| Path | Purpose |
+|---|---|
 | `cluster/kata.yaml` | Kata Containers; adds the `kata-qemu-runtime-rs` runtime class, which runs a pod in its own virtual machine |
 | `cluster/cert-manager.yaml` | cert-manager and its CSI driver, which issue TLS certificates to pods |
-| `cluster/logging.yaml` | Loki, Grafana Alloy and Grafana in namespace `logging`: Alloy ships the stdout of every pod outside `logging` to Loki, kept 30 days; Grafana published over HTTP on port 3000 of the server |
-| `cluster/gpu-operator.yaml` | NVIDIA GPU Operator and an opt-in time-slicing config; a template rendered before deployment |
-| `cluster/llama-cpp.yaml` | llama.cpp server with one GPU, published over HTTPS on port 8080 of the server behind an API key; models stored on the data disk; a template rendered before deployment |
+| `cluster/logging.yaml` | Loki, Grafana Alloy and Grafana in namespace `logging`: Alloy ships the stdout of every pod outside `logging` to Loki, kept 30 days; Grafana published over HTTP on port 3000 of the server, its links pointing at `root_url` |
+| `cluster/gpu-operator.yaml` | NVIDIA GPU Operator and the time-slicing config |
+| `cluster/llama-cpp.yaml` | llama.cpp server with one GPU, published over HTTPS on port 8080 of the server behind an API key; the model, context size and `llama-server` options are its `args`; models stored on the data disk |
 
 ### Generated, untracked
 
@@ -187,6 +204,8 @@ flowchart LR
 | `kubeconfig` | Cluster credentials, saved by `provision/configure.yml` |
 | `llama-api-key` | API key for llama.cpp, generated by `provision/configure.yml` on its first run |
 | `llama-tls.crt`, `llama-tls.key` | Self-signed certificate and private key for llama.cpp, generated by `provision/configure.yml` on its first run |
+| `grafana-admin-password` | Grafana password of user `admin`, generated by `provision/configure.yml` on its first run |
+| `argocd-deploy-key`, `argocd-deploy-key.pub` | SSH key Argo CD reads GitHub with, generated by `provision/configure.yml` on its first run; add the `.pub` file to the GitHub repository as a read-only deploy key |
 
 ## Limits
 
@@ -209,11 +228,13 @@ flowchart LR
 - Without time-slicing, one pod holds the GPU at a time.
 - Time-slicing does not isolate GPU memory; two pods share the same 8 GB.
 - A pod runs in a virtual machine only when it sets `runtimeClassName: kata-qemu-runtime-rs`; such a pod cannot use the GPU.
-- The first run of `provision/configure.yml`, and any run after changing `llama_model`, downloads the model and fails if that takes more than 30 minutes; rerun it to continue.
+- The first run of `provision/configure.yml`, and any change of the `--hf-repo` model, downloads the model; the playbook fails if that takes more than 30 minutes; rerun it to continue.
 
 ### Certificate and keys
 
 - The certificate is valid only for the host name in `provision/inventory.yml`, for 825 days; requests to the IP address fail verification.
 - To renew the certificate, delete `llama-tls.crt` and `llama-tls.key`, rerun `provision/configure.yml`, and trust the new certificate.
-- To replace the API key, delete `llama-api-key` and rerun `provision/configure.yml`.
-- Do not commit `kubeconfig`, `llama-api-key`, `llama-tls.key` or `provision/inventory.yml`.
+- To replace the API key, delete `llama-api-key`, rerun `provision/configure.yml`, then restart llama.cpp with `kubectl delete pod -l app=llama-cpp`.
+- Argo CD reverts any change made with `kubectl` to a resource from `cluster/`; change the file and push instead.
+- Argo CD reads GitHub only after `argocd-deploy-key.pub` is added to the repository as a deploy key; until then `provision/configure.yml` fails waiting for the sync.
+- Do not commit `kubeconfig`, `llama-api-key`, `llama-tls.key`, `grafana-admin-password`, `argocd-deploy-key` or `provision/inventory.yml`.

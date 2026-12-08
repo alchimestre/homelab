@@ -1,26 +1,50 @@
-apiVersion: helm.cattle.io/v1
-kind: HelmChart
+apiVersion: argoproj.io/v1alpha1
+kind: Application
 metadata:
   name: cert-manager
-  namespace: kube-system
+  namespace: argocd
 spec:
-  repo: https://charts.jetstack.io
-  chart: cert-manager
-  version: v1.21.3
-  targetNamespace: cert-manager
-  createNamespace: true
-  valuesContent: |-
-    crds:
-      enabled: true
+  project: default
+  source:
+    repoURL: https://charts.jetstack.io
+    chart: cert-manager
+    targetRevision: v1.21.3
+    helm:
+      releaseName: cert-manager
+      valuesObject:
+        crds:
+          enabled: true
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: cert-manager
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
+    syncOptions:
+      - CreateNamespace=true
+      - ServerSideApply=true
 ---
-apiVersion: helm.cattle.io/v1
-kind: HelmChart
+apiVersion: argoproj.io/v1alpha1
+kind: Application
 metadata:
   name: cert-manager-csi-driver
-  namespace: kube-system
+  namespace: argocd
 spec:
-  repo: https://charts.jetstack.io
-  chart: cert-manager-csi-driver
-  version: v0.16.1
-  targetNamespace: cert-manager
-  createNamespace: true
+  project: default
+  source:
+    repoURL: https://charts.jetstack.io
+    chart: cert-manager-csi-driver
+    targetRevision: v0.16.1
+    helm:
+      releaseName: cert-manager-csi-driver
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: cert-manager
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
+    syncOptions:
+      - CreateNamespace=true
+      - ServerSideApply=true

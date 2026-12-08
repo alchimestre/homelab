@@ -5,3 +5,6 @@ llama-api-key
 llama-tls.crt
 llama-tls.key
 .tool-versions
+argocd-deploy-key
+argocd-deploy-key.pub
+grafana-admin-password

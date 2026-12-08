@@ -6,8 +6,18 @@ http:
       tls:
         certResolver: le
       service: grafana
+    argocd:
+      rule: Host(`argo.{{ stack_domain }}`)
+      entryPoints: [websecure]
+      tls:
+        certResolver: le
+      service: argocd
   services:
     grafana:
       loadBalancer:
         servers:
           - url: http://{{ llama_server_ip }}:{{ grafana_port }}
+    argocd:
+      loadBalancer:
+        servers:
+          - url: http://{{ llama_server_ip }}:{{ argocd_port }}

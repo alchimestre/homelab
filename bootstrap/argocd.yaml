@@ -1,0 +1,42 @@
+apiVersion: helm.cattle.io/v1
+kind: HelmChart
+metadata:
+  name: argo-cd
+  namespace: kube-system
+spec:
+  repo: https://argoproj.github.io/argo-helm
+  chart: argo-cd
+  version: 10.20.4
+  targetNamespace: argocd
+  createNamespace: true
+  valuesContent: |-
+    global:
+      domain: {{ argocd_domain }}
+    configs:
+      params:
+        # TLS ends at the Freebox VM's Traefik.
+        server.insecure: true
+    server:
+      service:
+        # LoadBalancer: k3s ServiceLB publishes the ports on the server's own address; k3s Traefik holds 80 and 443.
+        type: LoadBalancer
+        servicePortHttp: {{ argocd_http_port }}
+        servicePortHttps: {{ argocd_https_port }}
+---
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: argocd
+---
+apiVersion: v1
+kind: Secret
+metadata:
+  name: homelab-repository
+  namespace: argocd
+  labels:
+    argocd.argoproj.io/secret-type: repository
+stringData:
+  type: git
+  url: {{ argocd_repo_url }}
+  sshPrivateKey: |
+    {{ lookup('file', argocd_deploy_key_file) | indent(4) }}
