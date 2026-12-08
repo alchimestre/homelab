@@ -27,6 +27,7 @@
     freebox_smb_password: "{{ lookup('ansible.builtin.env', 'FREEBOX_SMB_PASSWORD', default=Undefined) }}"
     freebox_smb_hidden_dir: "{{ lookup('ansible.builtin.env', 'FREEBOX_SMB_HIDDEN_DIR', default=Undefined) }}"
     llama_server_ip: "{{ lookup('ansible.builtin.env', 'LLAMA_SERVER_IP') }}"
+    grafana_port: 3000
     llama_files_dir: "{{ playbook_dir }}/../../.."
     hermes_llama_settings:
       providers:
@@ -78,6 +79,25 @@
         src: "{{ playbook_dir }}/../../stack/"
         dest: "{{ stack_dir }}/"
         mode: preserve
+
+    - name: Create the Traefik routes folder
+      ansible.builtin.file:
+        path: "{{ stack_dir }}/traefik"
+        state: directory
+        mode: "0755"
+
+    - name: Route grafana.STACK_DOMAIN to the GPU server's Grafana
+      ansible.builtin.template:
+        src: gpu-server-routes.yml.j2
+        dest: "{{ stack_dir }}/traefik/gpu-server.yml"
+        mode: "0644"
+      when: llama_server_ip | length > 0
+
+    - name: Remove the Grafana route when no GPU server is set
+      ansible.builtin.file:
+        path: "{{ stack_dir }}/traefik/gpu-server.yml"
+        state: absent
+      when: llama_server_ip | length == 0
 
     - name: Write the Compose environment
       ansible.builtin.template:

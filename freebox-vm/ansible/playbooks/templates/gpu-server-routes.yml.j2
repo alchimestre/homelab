@@ -1,0 +1,13 @@
+http:
+  routers:
+    grafana:
+      rule: Host(`grafana.{{ stack_domain }}`)
+      entryPoints: [websecure]
+      tls:
+        certResolver: le
+      service: grafana
+  services:
+    grafana:
+      loadBalancer:
+        servers:
+          - url: http://{{ llama_server_ip }}:{{ grafana_port }}

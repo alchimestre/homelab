@@ -99,6 +99,12 @@ flowchart LR
    kubectl exec deploy/llama-cpp -- nvidia-smi
    ```
 
+6. Print the Grafana password of user `admin`; Grafana is at `https://grafana.STACK_DOMAIN` once the Freebox VM sets `LLAMA_SERVER_IP`, see [`freebox-vm/README.md`](freebox-vm/README.md).
+
+   ```sh
+   kubectl -n logging get secret grafana -o jsonpath='{.data.admin-password}' | base64 -d
+   ```
+
 ## Install from a USB key
 
 1. Build the image.
@@ -170,7 +176,7 @@ flowchart LR
 | `cluster/cilium.yaml` | Cilium, the pod network and network policy enforcer |
 | `cluster/kata.yaml` | Kata Containers; adds the `kata-qemu-runtime-rs` runtime class, which runs a pod in its own virtual machine |
 | `cluster/cert-manager.yaml` | cert-manager and its CSI driver, which issue TLS certificates to pods |
-| `cluster/logging.yaml` | Loki, Grafana Alloy and Grafana in namespace `logging`: Alloy ships every pod's stdout to Loki, kept 30 days |
+| `cluster/logging.yaml` | Loki, Grafana Alloy and Grafana in namespace `logging`: Alloy ships the stdout of every pod outside `logging` to Loki, kept 30 days; Grafana published over HTTP on port 3000 of the server |
 | `cluster/gpu-operator.yaml` | NVIDIA GPU Operator and an opt-in time-slicing config; a template rendered before deployment |
 | `cluster/llama-cpp.yaml` | llama.cpp server with one GPU, published over HTTPS on port 8080 of the server behind an API key; models stored on the data disk; a template rendered before deployment |
 

@@ -134,6 +134,10 @@ spec:
   targetNamespace: logging
   createNamespace: true
   valuesContent: |-
+    # LoadBalancer: k3s ServiceLB publishes the port on the server's own address, for the Freebox VM's Traefik.
+    service:
+      type: LoadBalancer
+      port: 3000
     persistence:
       enabled: true
       size: 1Gi
