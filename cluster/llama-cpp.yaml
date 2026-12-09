@@ -21,8 +21,7 @@ spec:
           args:
             # Hugging Face repository and quantisation; needs 32 GB of RAM.
             - --hf-repo
-            - unsloth/gemma-4-26B-A4B-it-GGUF:Q4_K_M
-            - --no-mmproj
+            - unsloth/Qwen4-35B-A3B-GGUF:UD-Q4_K_XL
             # Without --ctx-size the server reserves the model's full context, which can exceed the GPU memory.
             - --ctx-size
             - "131072"
@@ -40,19 +39,11 @@ spec:
             - -ngl
             - "99"
             - --n-cpu-moe
-            - "18"
+            - "99"
             - -fa
             - "on"
-            - --cache-type-k
-            - q8_0
-            - --cache-type-v
-            - q8_0
-            - --temp
-            - "1.0"
-            - --top-p
-            - "0.95"
-            - --top-k
-            - "64"
+            - --spec-draft-n-max
+            - "2"
             - --jinja
           env:
             - name: LLAMA_CACHE
