@@ -23,9 +23,11 @@ spec:
           env:
             - name: FAMILY
               value: qwen4-35b-a3b
-            # Strata's own build of Qwen4 for the smallest cards; the engine downloads it into /data.
+            # SC117/Qwen4-35B-A3B-abliterated-Strata Compact, saved by hand under the official file name with the official PLE, MTP and Vision files.
             - name: MODEL
               value: Compact
+            - name: MODEL_PATH
+              value: /data/abliterated
             - name: CONTEXT
               value: 128k
             - name: PARALLEL
