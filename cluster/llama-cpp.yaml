@@ -40,7 +40,7 @@ spec:
             - -ngl
             - "99"
             - --n-cpu-moe
-            - "99"
+            - "18"
             - -fa
             - "on"
             - --cache-type-k
