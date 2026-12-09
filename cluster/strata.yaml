@@ -23,11 +23,9 @@ spec:
           env:
             - name: FAMILY
               value: qwen4-35b-a3b
-            # SC117/Qwen4-35B-A3B-abliterated-Strata Compact, saved by hand under the official file name with the official PLE, MTP and Vision files.
-            - name: MODEL
-              value: Compact
+            # SC117/Qwen4-35B-A3B-abliterated-Strata Compact, saved by hand. With MODEL set, Strata checks the file against the official pack and refuses it; unset, it runs it as an own build.
             - name: MODEL_PATH
-              value: /data/abliterated
+              value: /data/abliterated/Qwen4-35B-A3B-Compact-abliterated.strata
             - name: CONTEXT
               value: 128k
             - name: PARALLEL
