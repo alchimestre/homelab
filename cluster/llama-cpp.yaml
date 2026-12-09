@@ -46,6 +46,9 @@ spec:
             - "2"
             - --jinja
           env:
+            # CUDA graphs take extra GPU memory per batch shape; with 4 busy slots they ran the 8 GB GPU out of memory and crashed the server.
+            - name: GGML_CUDA_DISABLE_GRAPHS
+              value: "1"
             - name: LLAMA_CACHE
               value: /models
             - name: LLAMA_API_KEY
