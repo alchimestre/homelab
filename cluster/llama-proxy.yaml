@@ -22,6 +22,8 @@ data:
     TLS_CERT_FILE = os.environ["TLS_CERT_FILE"]
     TLS_KEY_FILE = os.environ["TLS_KEY_FILE"]
     CLUSTER_PORT = int(os.environ["CLUSTER_PORT"])
+    CODER_HOST = os.environ["CODER_HOST"]
+    CODER_MODEL = os.environ["CODER_MODEL"]
     BACKEND_TIMEOUT_SECONDS = 600
     READ_SIZE = 65536
     SSE_PREFIX = b"data: "
@@ -42,6 +44,13 @@ data:
         with open(CALLER_KEYS_FILE) as keys:
             return json.load(keys).get(token)
 
+
+    def backend_for(body):
+        try:
+            model = json.loads(body).get("model")
+        except (ValueError, AttributeError):
+            return BACKEND_HOST
+        return CODER_HOST if model == CODER_MODEL else BACKEND_HOST
 
     class UsageReader:
         """Reads token counts from a JSON body or from the last SSE event that carries them."""
@@ -111,7 +120,7 @@ data:
             body = self.rfile.read(int(self.headers.get("Content-Length") or 0))
             headers = {k: v for k, v in self.headers.items() if k.lower() not in HOP_BY_HOP}
             headers["Authorization"] = f"Bearer {BACKEND_API_KEY}"
-            backend = http.client.HTTPSConnection(BACKEND_HOST, BACKEND_PORT, context=backend_tls,
+            backend = http.client.HTTPSConnection(backend_for(body), BACKEND_PORT, context=backend_tls,
                                                   timeout=BACKEND_TIMEOUT_SECONDS)
             try:
                 backend.request(self.command, self.path, body=body, headers=headers)
@@ -178,7 +187,7 @@ spec:
         app: llama-proxy
       annotations:
         # Bump on every change to proxy.py: pods restart only when this template changes.
-        llama-proxy/code-revision: "3"
+        llama-proxy/code-revision: "4"
     spec:
       containers:
         - name: proxy
@@ -191,6 +200,11 @@ spec:
               value: llama-cpp-backend.default.svc
             - name: BACKEND_PORT
               value: "8080"
+            - name: CODER_HOST
+              value: llama-coder-backend.default.svc
+            # Requests naming this model go to the code-completion server in llama-coder.yaml.
+            - name: CODER_MODEL
+              value: ggml-org/Qwen2.5-Coder-1.5B-Q8_0-GGUF
             - name: BACKEND_API_KEY
               valueFrom:
                 secretKeyRef:

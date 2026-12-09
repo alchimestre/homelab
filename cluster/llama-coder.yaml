@@ -1,0 +1,71 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: llama-coder
+  namespace: default
+spec:
+  selector:
+    matchLabels:
+      app: llama-coder
+  template:
+    metadata:
+      labels:
+        app: llama-coder
+    spec:
+      containers:
+        - name: llama-server
+          image: ghcr.io/ggml-org/llama.cpp:server-v1.1.1
+          args:
+            # A base model trained for fill-in-the-middle: chat models never stop a completion.
+            - --hf-repo
+            - ggml-org/Qwen2.5-Coder-1.5B-Q8_0-GGUF
+            - --ctx-size
+            - "8192"
+            # Half the cores: llama-cpp runs its MoE experts on the same CPU.
+            - --threads
+            - "4"
+            - --ssl-cert-file
+            - /tls/tls.crt
+            - --ssl-key-file
+            - /tls/tls.key
+          env:
+            - name: LLAMA_CACHE
+              value: /models
+            - name: LLAMA_API_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: llama-cpp-api-key
+                  key: api-key
+          ports:
+            - containerPort: 8080
+          readinessProbe:
+            httpGet:
+              path: /health
+              port: 8080
+              scheme: HTTPS
+          volumeMounts:
+            - name: models
+              mountPath: /models
+            - name: tls
+              mountPath: /tls
+              readOnly: true
+      volumes:
+        - name: models
+          hostPath:
+            path: /var/lib/rancher/k3s/storage/llama-cpp
+            type: DirectoryOrCreate
+        - name: tls
+          secret:
+            secretName: llama-cpp-tls
+---
+# In-cluster only: llama-proxy sends requests for CODER_MODEL here.
+apiVersion: v1
+kind: Service
+metadata:
+  name: llama-coder-backend
+  namespace: default
+spec:
+  selector:
+    app: llama-coder
+  ports:
+    - port: 8080
