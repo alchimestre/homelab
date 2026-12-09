@@ -30,6 +30,7 @@
     grafana_port: 3000
     # Equals argocd_http_port in provision/group_vars/all.yml.
     argocd_port: 8081
+    nemeton_port: 8090
     llama_files_dir: "{{ playbook_dir }}/../../.."
     hermes_llama_settings:
       providers:
@@ -98,6 +99,19 @@
     - name: Remove the GPU server routes when no GPU server is set
       ansible.builtin.file:
         path: "{{ stack_dir }}/traefik/gpu-server.yml"
+        state: absent
+      when: llama_server_ip | length == 0
+
+    - name: Route nemeton.STACK_DOMAIN to the Nemeton app on the GPU server
+      ansible.builtin.template:
+        src: nemeton-routes.yml.j2
+        dest: "{{ stack_dir }}/traefik/nemeton.yml"
+        mode: "0644"
+      when: llama_server_ip | length > 0
+
+    - name: Remove the Nemeton route when no GPU server is set
+      ansible.builtin.file:
+        path: "{{ stack_dir }}/traefik/nemeton.yml"
         state: absent
       when: llama_server_ip | length == 0
 

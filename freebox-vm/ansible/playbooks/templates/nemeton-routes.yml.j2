@@ -1,0 +1,13 @@
+http:
+  routers:
+    nemeton:
+      rule: Host(`nemeton.{{ stack_domain }}`)
+      entryPoints: [websecure]
+      tls:
+        certResolver: le
+      service: nemeton
+  services:
+    nemeton:
+      loadBalancer:
+        servers:
+          - url: http://{{ llama_server_ip }}:{{ nemeton_port }}
