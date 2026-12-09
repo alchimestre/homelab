@@ -9,6 +9,7 @@ data:
     import http.server
     import json
     import os
+    import re
     import ssl
     import threading
     import time
@@ -25,6 +26,9 @@ data:
     READ_SIZE = 65536
     SSE_PREFIX = b"data: "
     UNAUTHENTICATED_PATHS = {"/health"}
+    # Callers sharing one key, such as the factories, name their namespace here; it becomes `<caller>/<namespace>`.
+    NAMESPACE_HEADER = "X-Caller-Namespace"
+    NAMESPACE_PATTERN = re.compile(r"[a-z0-9]([-a-z0-9]{0,61}[a-z0-9])?")
     HOP_BY_HOP = {"connection", "keep-alive", "transfer-encoding", "te", "trailer", "upgrade",
                   "host", "content-length", "authorization"}
 
@@ -89,6 +93,9 @@ data:
         def forward(self):
             started = time.monotonic()
             caller = caller_for(self.headers.get("Authorization", ""))
+            namespace = self.headers.get(NAMESPACE_HEADER, "")
+            if caller and NAMESPACE_PATTERN.fullmatch(namespace):
+                caller = f"{caller}/{namespace}"
             record = {"event": "request", "caller": caller or "unknown", "method": self.command, "path": self.path}
             try:
                 if caller is None and self.path not in UNAUTHENTICATED_PATHS:
@@ -171,7 +178,7 @@ spec:
         app: llama-proxy
       annotations:
         # Bump on every change to proxy.py: pods restart only when this template changes.
-        llama-proxy/code-revision: "2"
+        llama-proxy/code-revision: "3"
     spec:
       containers:
         - name: proxy
