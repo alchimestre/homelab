@@ -17,6 +17,8 @@ data:
     LISTEN_PORT = int(os.environ["LISTEN_PORT"])
     BACKEND_HOST = os.environ["BACKEND_HOST"]
     BACKEND_PORT = int(os.environ["BACKEND_PORT"])
+    # "false" for an engine without TLS, such as Strata; the code-completion server always uses TLS.
+    BACKEND_TLS = os.environ["BACKEND_TLS"] == "true"
     BACKEND_API_KEY = os.environ["BACKEND_API_KEY"]
     CALLER_KEYS_FILE = os.environ["CALLER_KEYS_FILE"]
     TLS_CERT_FILE = os.environ["TLS_CERT_FILE"]
@@ -45,12 +47,18 @@ data:
             return json.load(keys).get(token)
 
 
-    def backend_for(body):
+    def connect(body):
         try:
             model = json.loads(body).get("model")
         except (ValueError, AttributeError):
-            return BACKEND_HOST
-        return CODER_HOST if model == CODER_MODEL else BACKEND_HOST
+            model = None
+        if model == CODER_MODEL:
+            return http.client.HTTPSConnection(CODER_HOST, BACKEND_PORT, context=backend_tls,
+                                               timeout=BACKEND_TIMEOUT_SECONDS)
+        if BACKEND_TLS:
+            return http.client.HTTPSConnection(BACKEND_HOST, BACKEND_PORT, context=backend_tls,
+                                               timeout=BACKEND_TIMEOUT_SECONDS)
+        return http.client.HTTPConnection(BACKEND_HOST, BACKEND_PORT, timeout=BACKEND_TIMEOUT_SECONDS)
 
     class UsageReader:
         """Reads token counts from a JSON body or from the last SSE event that carries them."""
@@ -120,8 +128,7 @@ data:
             body = self.rfile.read(int(self.headers.get("Content-Length") or 0))
             headers = {k: v for k, v in self.headers.items() if k.lower() not in HOP_BY_HOP}
             headers["Authorization"] = f"Bearer {BACKEND_API_KEY}"
-            backend = http.client.HTTPSConnection(backend_for(body), BACKEND_PORT, context=backend_tls,
-                                                  timeout=BACKEND_TIMEOUT_SECONDS)
+            backend = connect(body)
             try:
                 backend.request(self.command, self.path, body=body, headers=headers)
                 response = backend.getresponse()
@@ -187,7 +194,7 @@ spec:
         app: llama-proxy
       annotations:
         # Bump on every change to proxy.py: pods restart only when this template changes.
-        llama-proxy/code-revision: "4"
+        llama-proxy/code-revision: "5"
     spec:
       containers:
         - name: proxy
@@ -197,7 +204,9 @@ spec:
             - name: LISTEN_PORT
               value: "8080"
             - name: BACKEND_HOST
-              value: llama-cpp-backend.default.svc
+              value: strata-backend.default.svc
+            - name: BACKEND_TLS
+              value: "false"
             - name: BACKEND_PORT
               value: "8080"
             - name: CODER_HOST

@@ -1,0 +1,79 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: strata
+  namespace: default
+spec:
+  # Recreate: a rolling update would wait forever for the GPU the old pod still holds.
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app: strata
+  template:
+    metadata:
+      labels:
+        app: strata
+    spec:
+      # The engine unloads the model on SIGTERM; the default 30 seconds can cut that short.
+      terminationGracePeriodSeconds: 120
+      containers:
+        - name: strata
+          image: ghcr.io/niko1221/strata:0.2.29-cuda13
+          env:
+            - name: FAMILY
+              value: qwen4-35b-a3b
+            - name: MODEL
+              value: UD-Q4_K_XL
+            # The GGUF files llama.cpp already downloaded; their links point into /hf/blobs.
+            - name: MODEL_PATH
+              value: /hf/snapshots/3260a77d6f04ad2a5b227b1915b6a1d148140fad/UD-Q4_K_XL
+            - name: CONTEXT
+              value: 128k
+            - name: API_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: llama-cpp-api-key
+                  key: api-key
+          ports:
+            - containerPort: 8080
+          readinessProbe:
+            httpGet:
+              path: /health
+              port: 8080
+          resources:
+            limits:
+              nvidia.com/gpu: 1
+          volumeMounts:
+            - name: data
+              mountPath: /data
+            - name: qwen4
+              mountPath: /hf
+              readOnly: true
+            - name: shm
+              mountPath: /dev/shm
+      volumes:
+        - name: data
+          hostPath:
+            path: /var/lib/rancher/k3s/storage/strata
+            type: DirectoryOrCreate
+        - name: qwen4
+          hostPath:
+            path: /var/lib/rancher/k3s/storage/llama-cpp/models--unsloth--Qwen4-35B-A3B-GGUF
+            type: Directory
+        - name: shm
+          emptyDir:
+            medium: Memory
+            sizeLimit: 2Gi
+---
+# In-cluster only: llama-proxy forwards to it over plain HTTP.
+apiVersion: v1
+kind: Service
+metadata:
+  name: strata-backend
+  namespace: default
+spec:
+  selector:
+    app: strata
+  ports:
+    - port: 8080
