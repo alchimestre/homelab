@@ -194,6 +194,7 @@ Ansible installs k3s, Cilium, Argo CD and the Secrets kept out of Git; Argo CD t
 | `cluster/kata.yaml` | Kata Containers; adds the `kata-qemu-runtime-rs` runtime class, which runs a pod in its own virtual machine |
 | `cluster/cert-manager.yaml` | cert-manager and its CSI driver, which issue TLS certificates to pods |
 | `cluster/logging.yaml` | Loki, Grafana Alloy and Grafana in namespace `logging`: Alloy ships the stdout of every pod outside `logging` to Loki, kept 30 days; Grafana published over HTTP on port 3000 of the server, its links pointing at `root_url` |
+| `cluster/dashboards.yaml` | Grafana dashboard "Qwen usage (llama.cpp)": requests, prompt and generated tokens, speed and request duration, read from the llama.cpp logs in Loki |
 | `cluster/gpu-operator.yaml` | NVIDIA GPU Operator and the time-slicing config |
 | `cluster/llama-cpp.yaml` | llama.cpp server with one GPU, published over HTTPS on port 8080 of the server behind an API key; the model, context size and `llama-server` options are its `args`; models stored on the data disk |
 

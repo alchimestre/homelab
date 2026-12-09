@@ -170,6 +170,10 @@ spec:
         # Without it the chart renders a new random password on every Argo CD sync; provision/configure.yml creates the Secret.
         admin:
           existingSecret: grafana-admin
+        sidecar:
+          dashboards:
+            enabled: true
+            label: grafana_dashboard
         persistence:
           enabled: true
           size: 1Gi

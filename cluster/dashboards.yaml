@@ -1,0 +1,106 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: dashboard-llama-cpp
+  namespace: logging
+  labels:
+    # Grafana's dashboard sidecar loads every ConfigMap with this label.
+    grafana_dashboard: "1"
+data:
+  llama-cpp.json: |-
+    {
+      "uid": "llama-cpp-usage",
+      "title": "Qwen usage (llama.cpp)",
+      "tags": ["llama.cpp"],
+      "timezone": "browser",
+      "refresh": "1m",
+      "time": { "from": "now-7d", "to": "now" },
+      "schemaVersion": 39,
+      "templating": {
+        "list": [
+          { "name": "loki", "type": "datasource", "query": "loki", "label": "Loki" }
+        ]
+      },
+      "panels": [
+        {
+          "type": "stat", "title": "Requests", "gridPos": { "x": 0, "y": 0, "w": 6, "h": 4 },
+          "datasource": { "type": "loki", "uid": "${loki}" },
+          "targets": [{ "refId": "A", "queryType": "instant",
+            "expr": "sum(count_over_time({app=\"llama-cpp\"} |= \"total time =\" [$__range]))" }],
+          "options": { "reduceOptions": { "calcs": ["lastNotNull"] }, "colorMode": "none" }
+        },
+        {
+          "type": "stat", "title": "Prompt tokens", "gridPos": { "x": 6, "y": 0, "w": 6, "h": 4 },
+          "datasource": { "type": "loki", "uid": "${loki}" },
+          "targets": [{ "refId": "A", "queryType": "instant",
+            "expr": "sum(sum_over_time({app=\"llama-cpp\"} |= \"prompt eval time\" | regexp `prompt eval time =\\s+[\\d.]+ ms /\\s+(?P<tokens>\\d+) tokens` | unwrap tokens [$__range]))" }],
+          "fieldConfig": { "defaults": { "unit": "short" } },
+          "options": { "reduceOptions": { "calcs": ["lastNotNull"] }, "colorMode": "none" }
+        },
+        {
+          "type": "stat", "title": "Generated tokens", "gridPos": { "x": 12, "y": 0, "w": 6, "h": 4 },
+          "datasource": { "type": "loki", "uid": "${loki}" },
+          "targets": [{ "refId": "A", "queryType": "instant",
+            "expr": "sum(sum_over_time({app=\"llama-cpp\"} |~ `\\|\\s+eval time` | regexp `\\|\\s+eval time =\\s+[\\d.]+ ms /\\s+(?P<tokens>\\d+) tokens` | unwrap tokens [$__range]))" }],
+          "fieldConfig": { "defaults": { "unit": "short" } },
+          "options": { "reduceOptions": { "calcs": ["lastNotNull"] }, "colorMode": "none" }
+        },
+        {
+          "type": "stat", "title": "Average generation speed", "gridPos": { "x": 18, "y": 0, "w": 6, "h": 4 },
+          "datasource": { "type": "loki", "uid": "${loki}" },
+          "targets": [{ "refId": "A", "queryType": "instant",
+            "expr": "avg(avg_over_time({app=\"llama-cpp\"} |~ `\\|\\s+eval time` | regexp `(?P<tps>[\\d.]+) tokens per second\\)` | unwrap tps [$__range]))" }],
+          "fieldConfig": { "defaults": { "unit": "suffix: tok/s", "decimals": 1 } },
+          "options": { "reduceOptions": { "calcs": ["lastNotNull"] }, "colorMode": "none" }
+        },
+        {
+          "type": "timeseries", "title": "Tokens", "gridPos": { "x": 0, "y": 4, "w": 12, "h": 9 },
+          "datasource": { "type": "loki", "uid": "${loki}" },
+          "targets": [
+            { "refId": "A", "legendFormat": "prompt",
+              "expr": "sum(sum_over_time({app=\"llama-cpp\"} |= \"prompt eval time\" | regexp `prompt eval time =\\s+[\\d.]+ ms /\\s+(?P<tokens>\\d+) tokens` | unwrap tokens [$__interval]))" },
+            { "refId": "B", "legendFormat": "generated",
+              "expr": "sum(sum_over_time({app=\"llama-cpp\"} |~ `\\|\\s+eval time` | regexp `\\|\\s+eval time =\\s+[\\d.]+ ms /\\s+(?P<tokens>\\d+) tokens` | unwrap tokens [$__interval]))" }
+          ],
+          "fieldConfig": { "defaults": { "unit": "short", "custom": { "drawStyle": "bars", "fillOpacity": 60, "stacking": { "mode": "normal" } } } },
+          "interval": "1h"
+        },
+        {
+          "type": "timeseries", "title": "Requests", "gridPos": { "x": 12, "y": 4, "w": 12, "h": 9 },
+          "datasource": { "type": "loki", "uid": "${loki}" },
+          "targets": [{ "refId": "A", "legendFormat": "requests",
+            "expr": "sum(count_over_time({app=\"llama-cpp\"} |= \"total time =\" [$__interval]))" }],
+          "fieldConfig": { "defaults": { "unit": "short", "custom": { "drawStyle": "bars", "fillOpacity": 60 } } },
+          "interval": "1h"
+        },
+        {
+          "type": "timeseries", "title": "Speed", "gridPos": { "x": 0, "y": 13, "w": 12, "h": 8 },
+          "datasource": { "type": "loki", "uid": "${loki}" },
+          "targets": [
+            { "refId": "A", "legendFormat": "generation",
+              "expr": "avg(avg_over_time({app=\"llama-cpp\"} |~ `\\|\\s+eval time` | regexp `(?P<tps>[\\d.]+) tokens per second\\)` | unwrap tps [$__interval]))" },
+            { "refId": "B", "legendFormat": "prompt processing",
+              "expr": "avg(avg_over_time({app=\"llama-cpp\"} |= \"prompt eval time\" | regexp `(?P<tps>[\\d.]+) tokens per second\\)` | unwrap tps [$__interval]))" }
+          ],
+          "fieldConfig": { "defaults": { "unit": "suffix: tok/s" } },
+          "interval": "15m"
+        },
+        {
+          "type": "timeseries", "title": "Request duration", "gridPos": { "x": 12, "y": 13, "w": 12, "h": 8 },
+          "datasource": { "type": "loki", "uid": "${loki}" },
+          "targets": [
+            { "refId": "A", "legendFormat": "p50",
+              "expr": "quantile_over_time(0.5, {app=\"llama-cpp\"} |= \"total time =\" | regexp `total time =\\s+(?P<ms>[\\d.]+) ms` | unwrap ms [$__interval]) by (app)" },
+            { "refId": "B", "legendFormat": "p95",
+              "expr": "quantile_over_time(0.95, {app=\"llama-cpp\"} |= \"total time =\" | regexp `total time =\\s+(?P<ms>[\\d.]+) ms` | unwrap ms [$__interval]) by (app)" }
+          ],
+          "fieldConfig": { "defaults": { "unit": "ms" } },
+          "interval": "15m"
+        },
+        {
+          "type": "logs", "title": "Finished requests", "gridPos": { "x": 0, "y": 21, "w": 24, "h": 8 },
+          "datasource": { "type": "loki", "uid": "${loki}" },
+          "targets": [{ "refId": "A", "expr": "{app=\"llama-cpp\"} |~ `prompt eval time|\\|\\s+eval time|total time =`" }]
+        }
+      ]
+    }
