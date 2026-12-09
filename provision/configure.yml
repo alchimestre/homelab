@@ -204,17 +204,17 @@
       delay: "{{ argocd_sync_delay_seconds }}"
       changed_when: false
 
-    - name: Wait for llama.cpp to download and load the model
+    - name: Wait for Strata to load the model
       ansible.builtin.command:
-        cmd: k3s kubectl rollout status deployment/llama-cpp --timeout={{ llama_rollout_timeout_seconds }}s
+        cmd: k3s kubectl rollout status deployment/strata --timeout={{ llama_rollout_timeout_seconds }}s
       changed_when: false
 
-    - name: Check that llama.cpp sees the GPU
+    - name: Check that Strata sees the GPU
       ansible.builtin.command:
-        cmd: k3s kubectl exec deployment/llama-cpp -- nvidia-smi --query-gpu=name --format=csv,noheader
+        cmd: k3s kubectl exec deployment/strata -- nvidia-smi --query-gpu=name --format=csv,noheader
       register: llama_gpu
       changed_when: false
 
     - name: Report the GPU
       ansible.builtin.debug:
-        msg: "llama.cpp runs on {{ llama_gpu.stdout }}; the node offers {{ schedulable_gpus.stdout }} GPU share(s); each caller's API key is in {{ llama_api_keys_dir | realpath }}"
+        msg: "Strata runs on {{ llama_gpu.stdout }}; the node offers {{ schedulable_gpus.stdout }} GPU share(s); each caller's API key is in {{ llama_api_keys_dir | realpath }}"
