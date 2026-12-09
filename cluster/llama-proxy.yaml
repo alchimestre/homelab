@@ -139,7 +139,7 @@ data:
                 response = backend.getresponse()
             except OSError as error:
                 backend.close()
-                self.send_error(502, "llama.cpp unreachable")
+                self.send_error(502, f"{backend.host} unreachable")
                 return {"status": 502, "error": str(error)}
             record["status"] = response.status
             try:
@@ -199,7 +199,7 @@ spec:
         app: llama-proxy
       annotations:
         # Bump on every change to proxy.py: pods restart only when this template changes.
-        llama-proxy/code-revision: "6"
+        llama-proxy/code-revision: "7"
     spec:
       containers:
         - name: proxy
