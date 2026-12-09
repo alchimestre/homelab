@@ -10,6 +10,7 @@ data:
     import json
     import os
     import ssl
+    import threading
     import time
 
     LISTEN_PORT = int(os.environ["LISTEN_PORT"])
@@ -19,6 +20,7 @@ data:
     CALLER_KEYS_FILE = os.environ["CALLER_KEYS_FILE"]
     TLS_CERT_FILE = os.environ["TLS_CERT_FILE"]
     TLS_KEY_FILE = os.environ["TLS_KEY_FILE"]
+    CLUSTER_PORT = int(os.environ["CLUSTER_PORT"])
     BACKEND_TIMEOUT_SECONDS = 600
     READ_SIZE = 65536
     SSE_PREFIX = b"data: "
@@ -141,6 +143,10 @@ data:
         def log_message(self, format, *args):
             pass
 
+    # Plain HTTP for pods, which reach the proxy by its Service name, not the name in the certificate.
+    cluster_server = http.server.ThreadingHTTPServer(("", CLUSTER_PORT), Proxy)
+    cluster_server.daemon_threads = True
+    threading.Thread(target=cluster_server.serve_forever, daemon=True).start()
 
     server = http.server.ThreadingHTTPServer(("", LISTEN_PORT), Proxy)
     server.daemon_threads = True
@@ -165,7 +171,7 @@ spec:
         app: llama-proxy
       annotations:
         # Bump on every change to proxy.py: pods restart only when this template changes.
-        llama-proxy/code-revision: "1"
+        llama-proxy/code-revision: "2"
     spec:
       containers:
         - name: proxy
@@ -189,8 +195,11 @@ spec:
               value: /tls/tls.crt
             - name: TLS_KEY_FILE
               value: /tls/tls.key
+            - name: CLUSTER_PORT
+              value: "8090"
           ports:
             - containerPort: 8080
+            - containerPort: 8090
           readinessProbe:
             tcpSocket:
               port: 8080
@@ -214,3 +223,15 @@ spec:
         - name: tls
           secret:
             secretName: llama-cpp-tls
+---
+# In-cluster callers, such as the factories: http://llama-proxy.default.svc:8090/v1
+apiVersion: v1
+kind: Service
+metadata:
+  name: llama-proxy
+  namespace: default
+spec:
+  selector:
+    app: llama-proxy
+  ports:
+    - port: 8090
