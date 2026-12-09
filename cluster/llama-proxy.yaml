@@ -61,7 +61,7 @@ data:
         return http.client.HTTPConnection(BACKEND_HOST, BACKEND_PORT, timeout=BACKEND_TIMEOUT_SECONDS)
 
     class UsageReader:
-        """Reads token counts from a JSON body or from the last SSE event that carries them."""
+        """Reads the model, token counts and speeds from a JSON body or from the SSE events that carry them."""
 
         def __init__(self, streaming):
             self.streaming = streaming
@@ -97,11 +97,16 @@ data:
             usage = document.get("usage") or {}
             timings = document.get("timings") or {}
             if usage:
-                self.counts = {"prompt_tokens": usage.get("prompt_tokens"),
-                               "completion_tokens": usage.get("completion_tokens")}
+                self.counts.update(prompt_tokens=usage.get("prompt_tokens"),
+                                   completion_tokens=usage.get("completion_tokens"))
             elif timings:
-                self.counts = {"prompt_tokens": timings.get("cache_n", 0) + timings.get("prompt_n", 0),
-                               "completion_tokens": timings.get("predicted_n")}
+                self.counts.update(prompt_tokens=timings.get("cache_n", 0) + timings.get("prompt_n", 0),
+                                   completion_tokens=timings.get("predicted_n"))
+            if timings:
+                self.counts.update(prompt_per_second=timings.get("prompt_per_second"),
+                                   generation_per_second=timings.get("predicted_per_second"))
+            if document.get("model"):
+                self.counts["model"] = document["model"]
 
 
     class Proxy(http.server.BaseHTTPRequestHandler):
@@ -194,7 +199,7 @@ spec:
         app: llama-proxy
       annotations:
         # Bump on every change to proxy.py: pods restart only when this template changes.
-        llama-proxy/code-revision: "5"
+        llama-proxy/code-revision: "6"
     spec:
       containers:
         - name: proxy

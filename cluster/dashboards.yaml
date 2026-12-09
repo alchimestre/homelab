@@ -10,8 +10,8 @@ data:
   llama-cpp.json: |-
     {
       "uid": "llama-cpp-usage",
-      "title": "Qwen usage (llama.cpp)",
-      "tags": ["llama.cpp"],
+      "title": "Qwen usage",
+      "tags": ["strata", "llama.cpp", "llama-proxy"],
       "timezone": "browser",
       "refresh": "1m",
       "time": { "from": "now-7d", "to": "now" },
@@ -30,14 +30,14 @@ data:
           "type": "stat", "title": "Requests", "gridPos": { "x": 0, "y": 0, "w": 6, "h": 4 },
           "datasource": { "type": "loki", "uid": "${loki}" },
           "targets": [{ "refId": "A", "queryType": "instant",
-            "expr": "sum(count_over_time({app=\"llama-cpp\"} |= \"total time =\" [$__range]))" }],
+            "expr": "sum(count_over_time({app=\"llama-proxy\", caller=~\"$caller\"} | json completion_tokens | completion_tokens != \"\" [$__range]))" }],
           "options": { "reduceOptions": { "calcs": ["lastNotNull"] }, "colorMode": "none" }
         },
         {
           "type": "stat", "title": "Prompt tokens", "gridPos": { "x": 6, "y": 0, "w": 6, "h": 4 },
           "datasource": { "type": "loki", "uid": "${loki}" },
           "targets": [{ "refId": "A", "queryType": "instant",
-            "expr": "sum(sum_over_time({app=\"llama-cpp\"} |= \"prompt eval time\" | regexp `prompt eval time =\\s+[\\d.]+ ms /\\s+(?P<tokens>\\d+) tokens` | unwrap tokens [$__range]))" }],
+            "expr": "sum(sum_over_time({app=\"llama-proxy\", caller=~\"$caller\"} | json prompt_tokens | prompt_tokens != \"\" | unwrap prompt_tokens [$__range]))" }],
           "fieldConfig": { "defaults": { "unit": "short" } },
           "options": { "reduceOptions": { "calcs": ["lastNotNull"] }, "colorMode": "none" }
         },
@@ -45,26 +45,26 @@ data:
           "type": "stat", "title": "Generated tokens", "gridPos": { "x": 12, "y": 0, "w": 6, "h": 4 },
           "datasource": { "type": "loki", "uid": "${loki}" },
           "targets": [{ "refId": "A", "queryType": "instant",
-            "expr": "sum(sum_over_time({app=\"llama-cpp\"} |~ `\\|\\s+eval time` | regexp `\\|\\s+eval time =\\s+[\\d.]+ ms /\\s+(?P<tokens>\\d+) tokens` | unwrap tokens [$__range]))" }],
+            "expr": "sum(sum_over_time({app=\"llama-proxy\", caller=~\"$caller\"} | json completion_tokens | completion_tokens != \"\" | unwrap completion_tokens [$__range]))" }],
           "fieldConfig": { "defaults": { "unit": "short" } },
           "options": { "reduceOptions": { "calcs": ["lastNotNull"] }, "colorMode": "none" }
         },
         {
           "type": "stat", "title": "Average generation speed", "gridPos": { "x": 18, "y": 0, "w": 6, "h": 4 },
           "datasource": { "type": "loki", "uid": "${loki}" },
-          "targets": [{ "refId": "A", "queryType": "instant",
-            "expr": "avg(avg_over_time({app=\"llama-cpp\"} |~ `\\|\\s+eval time` | regexp `(?P<tps>[\\d.]+) tokens per second\\)` | unwrap tps [$__range]))" }],
+          "targets": [{ "refId": "A", "queryType": "instant", "legendFormat": "{{model}}",
+            "expr": "avg by (model) (avg_over_time({app=\"llama-proxy\", caller=~\"$caller\"} | json model, generation_per_second | generation_per_second != \"\" | unwrap generation_per_second [$__range]))" }],
           "fieldConfig": { "defaults": { "unit": "suffix: tok/s", "decimals": 1 } },
-          "options": { "reduceOptions": { "calcs": ["lastNotNull"] }, "colorMode": "none" }
+          "options": { "reduceOptions": { "calcs": ["lastNotNull"] }, "colorMode": "none", "textMode": "value_and_name" }
         },
         {
           "type": "timeseries", "title": "Tokens", "gridPos": { "x": 0, "y": 4, "w": 12, "h": 9 },
           "datasource": { "type": "loki", "uid": "${loki}" },
           "targets": [
             { "refId": "A", "legendFormat": "prompt",
-              "expr": "sum(sum_over_time({app=\"llama-cpp\"} |= \"prompt eval time\" | regexp `prompt eval time =\\s+[\\d.]+ ms /\\s+(?P<tokens>\\d+) tokens` | unwrap tokens [$__interval]))" },
+              "expr": "sum(sum_over_time({app=\"llama-proxy\", caller=~\"$caller\"} | json prompt_tokens | prompt_tokens != \"\" | unwrap prompt_tokens [$__interval]))" },
             { "refId": "B", "legendFormat": "generated",
-              "expr": "sum(sum_over_time({app=\"llama-cpp\"} |~ `\\|\\s+eval time` | regexp `\\|\\s+eval time =\\s+[\\d.]+ ms /\\s+(?P<tokens>\\d+) tokens` | unwrap tokens [$__interval]))" }
+              "expr": "sum(sum_over_time({app=\"llama-proxy\", caller=~\"$caller\"} | json completion_tokens | completion_tokens != \"\" | unwrap completion_tokens [$__interval]))" }
           ],
           "fieldConfig": { "defaults": { "unit": "short", "custom": { "drawStyle": "bars", "fillOpacity": 60, "stacking": { "mode": "normal" } } } },
           "interval": "1h"
@@ -73,7 +73,7 @@ data:
           "type": "timeseries", "title": "Requests", "gridPos": { "x": 12, "y": 4, "w": 12, "h": 9 },
           "datasource": { "type": "loki", "uid": "${loki}" },
           "targets": [{ "refId": "A", "legendFormat": "requests",
-            "expr": "sum(count_over_time({app=\"llama-cpp\"} |= \"total time =\" [$__interval]))" }],
+            "expr": "sum(count_over_time({app=\"llama-proxy\", caller=~\"$caller\"} | json completion_tokens | completion_tokens != \"\" [$__interval]))" }],
           "fieldConfig": { "defaults": { "unit": "short", "custom": { "drawStyle": "bars", "fillOpacity": 60 } } },
           "interval": "1h"
         },
@@ -81,10 +81,10 @@ data:
           "type": "timeseries", "title": "Speed", "gridPos": { "x": 0, "y": 13, "w": 12, "h": 8 },
           "datasource": { "type": "loki", "uid": "${loki}" },
           "targets": [
-            { "refId": "A", "legendFormat": "generation",
-              "expr": "avg(avg_over_time({app=\"llama-cpp\"} |~ `\\|\\s+eval time` | regexp `(?P<tps>[\\d.]+) tokens per second\\)` | unwrap tps [$__interval]))" },
-            { "refId": "B", "legendFormat": "prompt processing",
-              "expr": "avg(avg_over_time({app=\"llama-cpp\"} |= \"prompt eval time\" | regexp `(?P<tps>[\\d.]+) tokens per second\\)` | unwrap tps [$__interval]))" }
+            { "refId": "A", "legendFormat": "{{model}} generation",
+              "expr": "avg by (model) (avg_over_time({app=\"llama-proxy\", caller=~\"$caller\"} | json model, generation_per_second | generation_per_second != \"\" | unwrap generation_per_second [$__interval]))" },
+            { "refId": "B", "legendFormat": "{{model}} prompt processing",
+              "expr": "avg by (model) (avg_over_time({app=\"llama-proxy\", caller=~\"$caller\"} | json model, prompt_per_second | prompt_per_second != \"\" | unwrap prompt_per_second [$__interval]))" }
           ],
           "fieldConfig": { "defaults": { "unit": "suffix: tok/s" } },
           "interval": "15m"
@@ -93,10 +93,10 @@ data:
           "type": "timeseries", "title": "Request duration", "gridPos": { "x": 12, "y": 13, "w": 12, "h": 8 },
           "datasource": { "type": "loki", "uid": "${loki}" },
           "targets": [
-            { "refId": "A", "legendFormat": "p50",
-              "expr": "quantile_over_time(0.5, {app=\"llama-cpp\"} |= \"total time =\" | regexp `total time =\\s+(?P<ms>[\\d.]+) ms` | unwrap ms [$__interval]) by (app)" },
-            { "refId": "B", "legendFormat": "p95",
-              "expr": "quantile_over_time(0.95, {app=\"llama-cpp\"} |= \"total time =\" | regexp `total time =\\s+(?P<ms>[\\d.]+) ms` | unwrap ms [$__interval]) by (app)" }
+            { "refId": "A", "legendFormat": "{{model}} p50",
+              "expr": "quantile_over_time(0.5, {app=\"llama-proxy\", caller=~\"$caller\"} | json model, completion_tokens, duration_ms | completion_tokens != \"\" | unwrap duration_ms [$__interval]) by (model)" },
+            { "refId": "B", "legendFormat": "{{model}} p95",
+              "expr": "quantile_over_time(0.95, {app=\"llama-proxy\", caller=~\"$caller\"} | json model, completion_tokens, duration_ms | completion_tokens != \"\" | unwrap duration_ms [$__interval]) by (model)" }
           ],
           "fieldConfig": { "defaults": { "unit": "ms" } },
           "interval": "15m"
@@ -104,7 +104,7 @@ data:
         {
           "type": "logs", "title": "Finished requests", "gridPos": { "x": 0, "y": 21, "w": 24, "h": 8 },
           "datasource": { "type": "loki", "uid": "${loki}" },
-          "targets": [{ "refId": "A", "expr": "{app=\"llama-cpp\"} |~ `prompt eval time|\\|\\s+eval time|total time =`" }]
+          "targets": [{ "refId": "A", "expr": "{app=\"llama-proxy\", caller=~\"$caller\"} | json completion_tokens | completion_tokens != \"\"" }]
         },
         {
           "type": "timeseries", "title": "Generated tokens by caller", "gridPos": { "x": 0, "y": 29, "w": 12, "h": 8 },

@@ -210,7 +210,7 @@ Ansible installs k3s, Cilium, Argo CD and the Secrets kept out of Git; Argo CD t
 | `cluster/kata.yaml` | Kata Containers; adds the `kata-qemu-runtime-rs` runtime class, which runs a pod in its own virtual machine |
 | `cluster/cert-manager.yaml` | cert-manager and its CSI driver, which issue TLS certificates to pods |
 | `cluster/logging.yaml` | Loki, Grafana Alloy and Grafana in namespace `logging`: Alloy ships the stdout of every pod outside `logging` to Loki, kept 30 days; Grafana published over HTTP on port 3000 of the server, its links pointing at `root_url` |
-| `cluster/dashboards.yaml` | Grafana dashboard "Qwen usage (llama.cpp)": requests, prompt and generated tokens, speed and request duration from the llama.cpp logs, and tokens and requests per caller from the proxy logs, all in Loki |
+| `cluster/dashboards.yaml` | Grafana dashboard "Qwen usage": requests, prompt and generated tokens, speed per model and request duration per model, and tokens and requests per caller, all from the proxy's request records in Loki, so it covers Strata and the code model alike; also the AI factory LLM calls dashboard |
 | `cluster/gpu-operator.yaml` | NVIDIA GPU Operator and the time-slicing config |
 | `cluster/llama-cpp.yaml` | llama.cpp server with one GPU, reachable inside the cluster only, behind the internal API key; the model, context size and `llama-server` options are its `args`; models stored on the data disk; `replicas: 0` while Strata holds the GPU |
 | `cluster/llama-coder.yaml` | Small code-completion model on the CPU, reached through the proxy by requests whose `model` is `ggml-org/Qwen2.5-Coder-1.5B-Q8_0-GGUF` |
