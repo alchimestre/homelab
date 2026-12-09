@@ -148,7 +148,7 @@ Before the first apply, enable Full Stack IP in the Freebox settings; the provid
 | Variable | Meaning |
 |---|---|
 | `GITHUB_MIRROR_TOKEN` | Read-only GitHub token (`Contents: read`, `Metadata: read` on all repositories); `forgejo-mirror` creates an hourly, private Forgejo pull mirror of every owned, non-fork, non-archived repository, and starts only when the token is set |
-| `LLAMA_SERVER_IP` | LAN address of the GPU server; when set, Hermes gets a `gpu-server` provider for its llama.cpp API, using `llama-api-key` and `llama-tls.crt` from the repository root, and Traefik routes `grafana.STACK_DOMAIN` to its Grafana on port 3000 and `argo.STACK_DOMAIN` to its Argo CD on port 8081 |
+| `LLAMA_SERVER_IP` | LAN address of the GPU server; when set, Hermes gets a `gpu-server` provider for its llama.cpp API, using `llama-api-keys/hermes` and `llama-tls.crt` from the repository root, and Traefik routes `grafana.STACK_DOMAIN` to its Grafana on port 3000 and `argo.STACK_DOMAIN` to its Argo CD on port 8081 |
 
 ### Ports
 

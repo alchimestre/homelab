@@ -79,10 +79,10 @@ Ansible installs k3s, Cilium, Argo CD and the Secrets kept out of Git; Argo CD t
    security add-trusted-cert -r trustRoot -k "$HOME/Library/Keychains/login.keychain-db" llama-tls.crt
    ```
 
-2. Print the API key.
+2. Print your API key; each caller has its own, named after it in `llama-api-keys/`.
 
    ```sh
-   cat llama-api-key
+   cat llama-api-keys/mac
    ```
 
 3. Chat with the model in a browser; paste the API key into the settings of the page.
@@ -94,7 +94,7 @@ Ansible installs k3s, Cilium, Argo CD and the Secrets kept out of Git; Argo CD t
 4. Call the OpenAI-compatible API.
 
    ```sh
-   curl --cacert llama-tls.crt https://gpu-server:8080/v1/chat/completions -H "Authorization: Bearer $(cat llama-api-key)" -H 'Content-Type: application/json' -d '{"messages":[{"role":"user","content":"Hello"}]}'
+   curl --cacert llama-tls.crt https://gpu-server:8080/v1/chat/completions -H "Authorization: Bearer $(cat llama-api-keys/mac)" -H 'Content-Type: application/json' -d '{"messages":[{"role":"user","content":"Hello"}]}'
    ```
 
 5. Check that the model sits in GPU memory.
@@ -161,6 +161,7 @@ Ansible installs k3s, Cilium, Argo CD and the Secrets kept out of Git; Argo CD t
 | `ssh_public_key_file` | `provision/group_vars/all.yml` | `$HOME/.ssh/id_ed25519.pub` | Public key authorised for `ansible_user` |
 | `boot_server` | `provision/group_vars/all.yml`, or per server in `provision/inventory.yml` | `localhost` | Inventory host that answers the network boot; a Linux host also needs `cache_dir`, a writable folder with 3 GB free |
 | `gpu_time_slicing` | `provision/group_vars/all.yml` | `false` | Share the GPU between pods, in as many shares as `replicas` in `cluster/gpu-operator.yaml`; rerun `provision/configure.yml` after changing it |
+| `llama_callers` | `provision/group_vars/all.yml` | `[hermes, mac, agents, nemeton]` | Callers of llama.cpp; each gets an API key in `llama-api-keys/` and its own line in the Qwen usage dashboard; rerun `provision/configure.yml` after changing it |
 | `argocd_domain` | `provision/group_vars/all.yml`, or per server in `provision/inventory.yml` | `argocd.example.com` | Public name of Argo CD, used in the links it generates |
 | `argocd_repo_url`, `argocd_revision` | `provision/group_vars/all.yml` | `git@github.com:alchimestre/homelab.git`, `main` | Repository and branch Argo CD reads `cluster/` from |
 | `argocd_http_port` | `provision/group_vars/all.yml` | `8081` | Port of the server that publishes the Argo CD UI over HTTP; equals `argocd_port` in `freebox-vm/ansible/playbooks/stack.yml` |
@@ -184,7 +185,7 @@ Ansible installs k3s, Cilium, Argo CD and the Secrets kept out of Git; Argo CD t
 |---|---|
 | `bootstrap/cilium.yaml` | Cilium, the pod network and network policy enforcer |
 | `bootstrap/argocd.yaml` | Argo CD, its UI published over HTTP on port 8081 of the server, and the deploy key it reads GitHub with |
-| `bootstrap/secrets.yaml` | Secrets kept out of Git: llama.cpp API key and certificate, Grafana admin password |
+| `bootstrap/secrets.yaml` | Secrets kept out of Git: llama.cpp certificate, internal API key and the callers' API keys, Grafana admin password |
 | `bootstrap/root/apps.yaml` | Application `cluster`, which makes Argo CD apply `cluster/` |
 
 ### Cluster, applied by Argo CD from GitHub
@@ -194,16 +195,18 @@ Ansible installs k3s, Cilium, Argo CD and the Secrets kept out of Git; Argo CD t
 | `cluster/kata.yaml` | Kata Containers; adds the `kata-qemu-runtime-rs` runtime class, which runs a pod in its own virtual machine |
 | `cluster/cert-manager.yaml` | cert-manager and its CSI driver, which issue TLS certificates to pods |
 | `cluster/logging.yaml` | Loki, Grafana Alloy and Grafana in namespace `logging`: Alloy ships the stdout of every pod outside `logging` to Loki, kept 30 days; Grafana published over HTTP on port 3000 of the server, its links pointing at `root_url` |
-| `cluster/dashboards.yaml` | Grafana dashboard "Qwen usage (llama.cpp)": requests, prompt and generated tokens, speed and request duration, read from the llama.cpp logs in Loki |
+| `cluster/dashboards.yaml` | Grafana dashboard "Qwen usage (llama.cpp)": requests, prompt and generated tokens, speed and request duration from the llama.cpp logs, and tokens and requests per caller from the proxy logs, all in Loki |
 | `cluster/gpu-operator.yaml` | NVIDIA GPU Operator and the time-slicing config |
-| `cluster/llama-cpp.yaml` | llama.cpp server with one GPU, published over HTTPS on port 8080 of the server behind an API key; the model, context size and `llama-server` options are its `args`; models stored on the data disk |
+| `cluster/llama-cpp.yaml` | llama.cpp server with one GPU, reachable inside the cluster only, behind the internal API key; the model, context size and `llama-server` options are its `args`; models stored on the data disk |
+| `cluster/llama-proxy.yaml` | Proxy published over HTTPS on port 8080 of the server: checks the caller's API key, forwards to llama.cpp, and logs one JSON line per request with caller, prompt and generated tokens |
 
 ### Generated, untracked
 
 | Path | Purpose |
 |---|---|
 | `kubeconfig` | Cluster credentials, saved by `provision/configure.yml` |
-| `llama-api-key` | API key for llama.cpp, generated by `provision/configure.yml` on its first run |
+| `llama-api-key` | Internal API key the proxy uses to reach llama.cpp, generated by `provision/configure.yml` on its first run |
+| `llama-api-keys/` | One API key per entry of `llama_callers`, generated by `provision/configure.yml` |
 | `llama-tls.crt`, `llama-tls.key` | Self-signed certificate and private key for llama.cpp, generated by `provision/configure.yml` on its first run |
 | `grafana-admin-password` | Grafana password of user `admin`, generated by `provision/configure.yml` on its first run |
 | `argocd-deploy-key`, `argocd-deploy-key.pub` | SSH key Argo CD reads GitHub with, generated by `provision/configure.yml` on its first run; add the `.pub` file to the GitHub repository as a read-only deploy key |
@@ -235,7 +238,8 @@ Ansible installs k3s, Cilium, Argo CD and the Secrets kept out of Git; Argo CD t
 
 - The certificate is valid only for the host name in `provision/inventory.yml`, for 825 days; requests to the IP address fail verification.
 - To renew the certificate, delete `llama-tls.crt` and `llama-tls.key`, rerun `provision/configure.yml`, and trust the new certificate.
-- To replace the API key, delete `llama-api-key`, rerun `provision/configure.yml`, then restart llama.cpp with `kubectl delete pod -l app=llama-cpp`.
+- To replace a caller's API key, delete its file in `llama-api-keys/` and rerun `provision/configure.yml`; the proxy picks the new key up within about a minute.
+- A change to `proxy.py` in `cluster/llama-proxy.yaml` takes effect only after `llama-proxy/code-revision` in the same file is raised.
 - Argo CD reverts any change made with `kubectl` to a resource from `cluster/`; change the file and push instead.
 - Argo CD reads GitHub only after `argocd-deploy-key.pub` is added to the repository as a deploy key; until then `provision/configure.yml` fails waiting for the sync.
-- Do not commit `kubeconfig`, `llama-api-key`, `llama-tls.key`, `grafana-admin-password`, `argocd-deploy-key` or `provision/inventory.yml`.
+- Do not commit `kubeconfig`, `llama-api-key`, `llama-api-keys/`, `llama-tls.key`, `grafana-admin-password`, `argocd-deploy-key` or `provision/inventory.yml`.

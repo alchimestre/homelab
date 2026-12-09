@@ -122,10 +122,10 @@ spec:
 
               loki.process "json" {
                 stage.json {
-                  expressions = { component = "" }
+                  expressions = { component = "", caller = "" }
                 }
                 stage.labels {
-                  values = { component = "" }
+                  values = { component = "", caller = "" }
                 }
                 forward_to = [loki.write.local.receiver]
               }

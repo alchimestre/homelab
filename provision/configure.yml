@@ -15,6 +15,7 @@
     secret_length: 32
     grafana_admin_password: "{{ lookup('ansible.builtin.password', grafana_admin_password_file, length=secret_length, chars=['ascii_letters', 'digits']) }}"
     llama_api_key_file: "{{ playbook_dir }}/../llama-api-key"
+    llama_api_keys_dir: "{{ playbook_dir }}/../llama-api-keys"
     llama_tls_cert_file: "{{ playbook_dir }}/../llama-tls.crt"
     llama_tls_key_file: "{{ playbook_dir }}/../llama-tls.key"
     # macOS rejects server certificates valid for more than 825 days.
@@ -216,4 +217,4 @@
 
     - name: Report the GPU
       ansible.builtin.debug:
-        msg: "llama.cpp runs on {{ llama_gpu.stdout }}; the node offers {{ schedulable_gpus.stdout }} GPU share(s); its API key is in {{ llama_api_key_file | realpath }}"
+        msg: "llama.cpp runs on {{ llama_gpu.stdout }}; the node offers {{ schedulable_gpus.stdout }} GPU share(s); each caller's API key is in {{ llama_api_keys_dir | realpath }}"

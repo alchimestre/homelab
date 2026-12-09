@@ -35,7 +35,7 @@
       providers:
         gpu-server:
           base_url: https://gpu-server:8080/v1
-          api_key: "{{ lookup('ansible.builtin.file', llama_files_dir ~ '/llama-api-key') }}"
+          api_key: "{{ lookup('ansible.builtin.file', llama_files_dir ~ '/llama-api-keys/hermes') }}"
           ssl_ca_cert: /opt/data/llama-tls.crt
     hermes_settings:
       webapp:

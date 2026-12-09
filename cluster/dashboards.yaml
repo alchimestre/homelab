@@ -18,7 +18,11 @@ data:
       "schemaVersion": 39,
       "templating": {
         "list": [
-          { "name": "loki", "type": "datasource", "query": "loki", "label": "Loki" }
+          { "name": "loki", "type": "datasource", "query": "loki", "label": "Loki" },
+          { "name": "caller", "type": "query", "label": "Caller", "datasource": { "type": "loki", "uid": "${loki}" },
+            "query": { "type": 1, "label": "caller", "stream": "{app=\"llama-proxy\"}" },
+            "includeAll": true, "multi": true, "allValue": ".+", "refresh": 2,
+            "current": { "text": "All", "value": "$__all" } }
         ]
       },
       "panels": [
@@ -101,6 +105,31 @@ data:
           "type": "logs", "title": "Finished requests", "gridPos": { "x": 0, "y": 21, "w": 24, "h": 8 },
           "datasource": { "type": "loki", "uid": "${loki}" },
           "targets": [{ "refId": "A", "expr": "{app=\"llama-cpp\"} |~ `prompt eval time|\\|\\s+eval time|total time =`" }]
+        },
+        {
+          "type": "timeseries", "title": "Generated tokens by caller", "gridPos": { "x": 0, "y": 29, "w": 12, "h": 8 },
+          "datasource": { "type": "loki", "uid": "${loki}" },
+          "targets": [{ "refId": "A", "legendFormat": "{{caller}}",
+            "expr": "sum by (caller) (sum_over_time({app=\"llama-proxy\", caller=~\"$caller\"} | json completion_tokens | completion_tokens != \"\" | unwrap completion_tokens [$__interval]))" }],
+          "fieldConfig": { "defaults": { "custom": { "drawStyle": "bars", "stacking": { "mode": "normal" }, "fillOpacity": 80 } } }
+        },
+        {
+          "type": "timeseries", "title": "Requests by caller", "gridPos": { "x": 12, "y": 29, "w": 12, "h": 8 },
+          "datasource": { "type": "loki", "uid": "${loki}" },
+          "targets": [{ "refId": "A", "legendFormat": "{{caller}}",
+            "expr": "sum by (caller) (count_over_time({app=\"llama-proxy\", caller=~\"$caller\"} [$__interval]))" }],
+          "fieldConfig": { "defaults": { "custom": { "drawStyle": "bars", "stacking": { "mode": "normal" }, "fillOpacity": 80 } } }
+        },
+        {
+          "type": "bargauge", "title": "Tokens by caller in the period", "gridPos": { "x": 0, "y": 37, "w": 24, "h": 8 },
+          "datasource": { "type": "loki", "uid": "${loki}" },
+          "targets": [
+            { "refId": "A", "queryType": "instant", "legendFormat": "{{caller}} prompt",
+              "expr": "sum by (caller) (sum_over_time({app=\"llama-proxy\", caller=~\"$caller\"} | json prompt_tokens | prompt_tokens != \"\" | unwrap prompt_tokens [$__range]))" },
+            { "refId": "B", "queryType": "instant", "legendFormat": "{{caller}} generated",
+              "expr": "sum by (caller) (sum_over_time({app=\"llama-proxy\", caller=~\"$caller\"} | json completion_tokens | completion_tokens != \"\" | unwrap completion_tokens [$__range]))" }
+          ],
+          "options": { "orientation": "horizontal", "displayMode": "basic", "reduceOptions": { "calcs": ["lastNotNull"] } }
         }
       ]
     }

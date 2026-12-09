@@ -9,3 +9,4 @@ argocd-deploy-key
 argocd-deploy-key.pub
 grafana-admin-password
 .truthiness/
+llama-api-keys/

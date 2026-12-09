@@ -10,6 +10,7 @@ data_disk_label: k3s-storage
 data_disk_mount: /var/lib/rancher/k3s/storage
 ssh_public_key_file: "{{ lookup('env', 'HOME') }}/.ssh/id_ed25519.pub"
 gpu_time_slicing: false
+llama_callers: [hermes, mac, agents, nemeton]
 argocd_domain: argocd.example.com
 argocd_repo_url: git@github.com:alchimestre/homelab.git
 argocd_revision: main
