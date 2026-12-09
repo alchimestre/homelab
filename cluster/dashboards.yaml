@@ -133,3 +133,565 @@ data:
         }
       ]
     }
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: dashboard-ai-factory-llm
+  namespace: logging
+  labels:
+    grafana_dashboard: "1"
+data:
+  ai-factory-llm.json: |-
+    {
+      "uid": "ai-factory-llm",
+      "title": "AI factory: LLM calls",
+      "tags": [
+        "ai-factory",
+        "llm"
+      ],
+      "timezone": "browser",
+      "refresh": "1m",
+      "time": {
+        "from": "now-24h",
+        "to": "now"
+      },
+      "schemaVersion": 39,
+      "templating": {
+        "list": [
+          {
+            "name": "loki",
+            "type": "datasource",
+            "query": "loki",
+            "label": "Loki"
+          },
+          {
+            "name": "namespace",
+            "type": "query",
+            "label": "Factory",
+            "datasource": {
+              "type": "loki",
+              "uid": "${loki}"
+            },
+            "query": {
+              "type": 1,
+              "label": "namespace",
+              "stream": "{component=\"llm\"}"
+            },
+            "includeAll": true,
+            "multi": true,
+            "allValue": ".+",
+            "refresh": 2,
+            "current": {
+              "text": "All",
+              "value": "$__all"
+            }
+          },
+          {
+            "name": "pod",
+            "type": "query",
+            "label": "Pod",
+            "datasource": {
+              "type": "loki",
+              "uid": "${loki}"
+            },
+            "query": {
+              "type": 1,
+              "label": "pod",
+              "stream": "{component=\"llm\", namespace=~\"$namespace\"}"
+            },
+            "includeAll": true,
+            "multi": true,
+            "allValue": ".+",
+            "refresh": 2,
+            "current": {
+              "text": "All",
+              "value": "$__all"
+            }
+          }
+        ]
+      },
+      "panels": [
+        {
+          "type": "stat",
+          "title": "Cost",
+          "gridPos": {
+            "x": 0,
+            "y": 0,
+            "w": 4,
+            "h": 4
+          },
+          "datasource": {
+            "type": "loki",
+            "uid": "${loki}"
+          },
+          "targets": [
+            {
+              "refId": "A",
+              "queryType": "instant",
+              "expr": "sum (sum_over_time({component=\"llm\", namespace=~\"$namespace\", pod=~\"$pod\"} | json cost | __error__=\"\" | unwrap cost [$__range]))"
+            }
+          ],
+          "fieldConfig": {
+            "defaults": {
+              "unit": "currencyUSD",
+              "decimals": 2
+            }
+          },
+          "options": {
+            "reduceOptions": {
+              "calcs": [
+                "lastNotNull"
+              ]
+            },
+            "colorMode": "none"
+          }
+        },
+        {
+          "type": "stat",
+          "title": "Calls",
+          "gridPos": {
+            "x": 4,
+            "y": 0,
+            "w": 4,
+            "h": 4
+          },
+          "datasource": {
+            "type": "loki",
+            "uid": "${loki}"
+          },
+          "targets": [
+            {
+              "refId": "A",
+              "queryType": "instant",
+              "expr": "sum (count_over_time({component=\"llm\", namespace=~\"$namespace\", pod=~\"$pod\"} [$__range]))"
+            }
+          ],
+          "fieldConfig": {
+            "defaults": {
+              "unit": "short"
+            }
+          },
+          "options": {
+            "reduceOptions": {
+              "calcs": [
+                "lastNotNull"
+              ]
+            },
+            "colorMode": "none"
+          }
+        },
+        {
+          "type": "stat",
+          "title": "Input tokens",
+          "gridPos": {
+            "x": 8,
+            "y": 0,
+            "w": 4,
+            "h": 4
+          },
+          "datasource": {
+            "type": "loki",
+            "uid": "${loki}"
+          },
+          "targets": [
+            {
+              "refId": "A",
+              "queryType": "instant",
+              "expr": "sum (sum_over_time({component=\"llm\", namespace=~\"$namespace\", pod=~\"$pod\"} | json input | __error__=\"\" | unwrap input [$__range]))"
+            }
+          ],
+          "fieldConfig": {
+            "defaults": {
+              "unit": "short"
+            }
+          },
+          "options": {
+            "reduceOptions": {
+              "calcs": [
+                "lastNotNull"
+              ]
+            },
+            "colorMode": "none"
+          }
+        },
+        {
+          "type": "stat",
+          "title": "Output tokens",
+          "gridPos": {
+            "x": 12,
+            "y": 0,
+            "w": 4,
+            "h": 4
+          },
+          "datasource": {
+            "type": "loki",
+            "uid": "${loki}"
+          },
+          "targets": [
+            {
+              "refId": "A",
+              "queryType": "instant",
+              "expr": "sum (sum_over_time({component=\"llm\", namespace=~\"$namespace\", pod=~\"$pod\"} | json output | __error__=\"\" | unwrap output [$__range]))"
+            }
+          ],
+          "fieldConfig": {
+            "defaults": {
+              "unit": "short"
+            }
+          },
+          "options": {
+            "reduceOptions": {
+              "calcs": [
+                "lastNotNull"
+              ]
+            },
+            "colorMode": "none"
+          }
+        },
+        {
+          "type": "stat",
+          "title": "Cache read tokens",
+          "gridPos": {
+            "x": 16,
+            "y": 0,
+            "w": 4,
+            "h": 4
+          },
+          "datasource": {
+            "type": "loki",
+            "uid": "${loki}"
+          },
+          "targets": [
+            {
+              "refId": "A",
+              "queryType": "instant",
+              "expr": "sum (sum_over_time({component=\"llm\", namespace=~\"$namespace\", pod=~\"$pod\"} | json cacheRead | __error__=\"\" | unwrap cacheRead [$__range]))"
+            }
+          ],
+          "fieldConfig": {
+            "defaults": {
+              "unit": "short"
+            }
+          },
+          "options": {
+            "reduceOptions": {
+              "calcs": [
+                "lastNotNull"
+              ]
+            },
+            "colorMode": "none"
+          }
+        },
+        {
+          "type": "stat",
+          "title": "Errors",
+          "gridPos": {
+            "x": 20,
+            "y": 0,
+            "w": 4,
+            "h": 4
+          },
+          "datasource": {
+            "type": "loki",
+            "uid": "${loki}"
+          },
+          "targets": [
+            {
+              "refId": "A",
+              "queryType": "instant",
+              "expr": "sum (count_over_time({component=\"llm\", namespace=~\"$namespace\", pod=~\"$pod\"} | json stopReason | stopReason=\"error\" [$__range]))"
+            }
+          ],
+          "fieldConfig": {
+            "defaults": {
+              "unit": "short"
+            }
+          },
+          "options": {
+            "reduceOptions": {
+              "calcs": [
+                "lastNotNull"
+              ]
+            },
+            "colorMode": "none"
+          }
+        },
+        {
+          "type": "timeseries",
+          "title": "Cost by role",
+          "gridPos": {
+            "x": 0,
+            "y": 4,
+            "w": 12,
+            "h": 9
+          },
+          "datasource": {
+            "type": "loki",
+            "uid": "${loki}"
+          },
+          "targets": [
+            {
+              "refId": "A",
+              "legendFormat": "{{role}}",
+              "expr": "sum by (role) (sum_over_time({component=\"llm\", namespace=~\"$namespace\", pod=~\"$pod\"} | json role, cost | __error__=\"\" | unwrap cost [$__interval]))"
+            }
+          ],
+          "fieldConfig": {
+            "defaults": {
+              "unit": "currencyUSD",
+              "custom": {
+                "drawStyle": "bars",
+                "fillOpacity": 80,
+                "stacking": {
+                  "mode": "normal"
+                }
+              }
+            }
+          }
+        },
+        {
+          "type": "timeseries",
+          "title": "Cost by model",
+          "gridPos": {
+            "x": 12,
+            "y": 4,
+            "w": 12,
+            "h": 9
+          },
+          "datasource": {
+            "type": "loki",
+            "uid": "${loki}"
+          },
+          "targets": [
+            {
+              "refId": "A",
+              "legendFormat": "{{model}}",
+              "expr": "sum by (model) (sum_over_time({component=\"llm\", namespace=~\"$namespace\", pod=~\"$pod\"} | json model, cost | __error__=\"\" | unwrap cost [$__interval]))"
+            }
+          ],
+          "fieldConfig": {
+            "defaults": {
+              "unit": "currencyUSD",
+              "custom": {
+                "drawStyle": "bars",
+                "fillOpacity": 80,
+                "stacking": {
+                  "mode": "normal"
+                }
+              }
+            }
+          }
+        },
+        {
+          "type": "timeseries",
+          "title": "Tokens",
+          "gridPos": {
+            "x": 0,
+            "y": 13,
+            "w": 12,
+            "h": 9
+          },
+          "datasource": {
+            "type": "loki",
+            "uid": "${loki}"
+          },
+          "targets": [
+            {
+              "refId": "A",
+              "legendFormat": "input",
+              "expr": "sum (sum_over_time({component=\"llm\", namespace=~\"$namespace\", pod=~\"$pod\"} | json input | __error__=\"\" | unwrap input [$__interval]))"
+            },
+            {
+              "refId": "B",
+              "legendFormat": "output",
+              "expr": "sum (sum_over_time({component=\"llm\", namespace=~\"$namespace\", pod=~\"$pod\"} | json output | __error__=\"\" | unwrap output [$__interval]))"
+            },
+            {
+              "refId": "C",
+              "legendFormat": "cache read",
+              "expr": "sum (sum_over_time({component=\"llm\", namespace=~\"$namespace\", pod=~\"$pod\"} | json cacheRead | __error__=\"\" | unwrap cacheRead [$__interval]))"
+            }
+          ],
+          "fieldConfig": {
+            "defaults": {
+              "unit": "short",
+              "custom": {}
+            }
+          }
+        },
+        {
+          "type": "timeseries",
+          "title": "Call duration p95 by role",
+          "gridPos": {
+            "x": 12,
+            "y": 13,
+            "w": 12,
+            "h": 9
+          },
+          "datasource": {
+            "type": "loki",
+            "uid": "${loki}"
+          },
+          "targets": [
+            {
+              "refId": "A",
+              "legendFormat": "{{role}}",
+              "expr": "quantile_over_time(0.95, {component=\"llm\", namespace=~\"$namespace\", pod=~\"$pod\"} | json role, durationMs | __error__=\"\" | unwrap durationMs [$__interval]) by (role)"
+            }
+          ],
+          "fieldConfig": {
+            "defaults": {
+              "unit": "ms",
+              "custom": {}
+            }
+          }
+        },
+        {
+          "type": "table",
+          "title": "Per factory, role and model in the period",
+          "gridPos": {
+            "x": 0,
+            "y": 22,
+            "w": 24,
+            "h": 10
+          },
+          "datasource": {
+            "type": "loki",
+            "uid": "${loki}"
+          },
+          "targets": [
+            {
+              "refId": "A",
+              "queryType": "instant",
+              "format": "table",
+              "expr": "sum by (namespace, role, model) (count_over_time({component=\"llm\", namespace=~\"$namespace\", pod=~\"$pod\"} | json namespace, role, model [$__range]))"
+            },
+            {
+              "refId": "B",
+              "queryType": "instant",
+              "format": "table",
+              "expr": "sum by (namespace, role, model) (sum_over_time({component=\"llm\", namespace=~\"$namespace\", pod=~\"$pod\"} | json namespace, role, model, input | __error__=\"\" | unwrap input [$__range]))"
+            },
+            {
+              "refId": "C",
+              "queryType": "instant",
+              "format": "table",
+              "expr": "sum by (namespace, role, model) (sum_over_time({component=\"llm\", namespace=~\"$namespace\", pod=~\"$pod\"} | json namespace, role, model, output | __error__=\"\" | unwrap output [$__range]))"
+            },
+            {
+              "refId": "D",
+              "queryType": "instant",
+              "format": "table",
+              "expr": "sum by (namespace, role, model) (sum_over_time({component=\"llm\", namespace=~\"$namespace\", pod=~\"$pod\"} | json namespace, role, model, cacheRead | __error__=\"\" | unwrap cacheRead [$__range]))"
+            },
+            {
+              "refId": "E",
+              "queryType": "instant",
+              "format": "table",
+              "expr": "sum by (namespace, role, model) (sum_over_time({component=\"llm\", namespace=~\"$namespace\", pod=~\"$pod\"} | json namespace, role, model, cost | __error__=\"\" | unwrap cost [$__range]))"
+            },
+            {
+              "refId": "F",
+              "queryType": "instant",
+              "format": "table",
+              "expr": "avg by (namespace, role, model) (avg_over_time({component=\"llm\", namespace=~\"$namespace\", pod=~\"$pod\"} | json role, model, durationMs | __error__=\"\" | unwrap durationMs [$__range]))"
+            }
+          ],
+          "transformations": [
+            {
+              "id": "merge"
+            },
+            {
+              "id": "organize",
+              "options": {
+                "excludeByName": {
+                  "Time": true
+                },
+                "renameByName": {
+                  "Value #A": "Calls",
+                  "Value #B": "Input",
+                  "Value #C": "Output",
+                  "Value #D": "Cache read",
+                  "Value #E": "Cost",
+                  "Value #F": "Avg ms"
+                }
+              }
+            },
+            {
+              "id": "sortBy",
+              "options": {
+                "sort": [
+                  {
+                    "field": "Cost",
+                    "desc": true
+                  }
+                ]
+              }
+            }
+          ],
+          "fieldConfig": {
+            "defaults": {},
+            "overrides": [
+              {
+                "matcher": {
+                  "id": "byName",
+                  "options": "Cost"
+                },
+                "properties": [
+                  {
+                    "id": "unit",
+                    "value": "currencyUSD"
+                  },
+                  {
+                    "id": "decimals",
+                    "value": 3
+                  }
+                ]
+              },
+              {
+                "matcher": {
+                  "id": "byName",
+                  "options": "Avg ms"
+                },
+                "properties": [
+                  {
+                    "id": "unit",
+                    "value": "ms"
+                  },
+                  {
+                    "id": "decimals",
+                    "value": 0
+                  }
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "type": "logs",
+          "title": "Calls",
+          "gridPos": {
+            "x": 0,
+            "y": 32,
+            "w": 24,
+            "h": 10
+          },
+          "datasource": {
+            "type": "loki",
+            "uid": "${loki}"
+          },
+          "targets": [
+            {
+              "refId": "A",
+              "expr": "{component=\"llm\", namespace=~\"$namespace\", pod=~\"$pod\"} | json | line_format \"{{.role}} {{.model}} in={{.input}} out={{.output}} cache={{.cacheRead}} ${{.cost}} {{.durationMs}}ms {{.stopReason}} {{.feature}}\""
+            }
+          ],
+          "options": {
+            "showTime": true,
+            "wrapLogMessage": true,
+            "sortOrder": "Descending"
+          }
+        }
+      ]
+    }
