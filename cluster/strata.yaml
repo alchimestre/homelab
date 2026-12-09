@@ -23,11 +23,9 @@ spec:
           env:
             - name: FAMILY
               value: qwen4-35b-a3b
+            # Strata's own build of Qwen4 for the smallest cards; the engine downloads it into /data.
             - name: MODEL
-              value: UD-Q4_K_XL
-            # The GGUF files llama.cpp already downloaded; their links point into /hf/blobs.
-            - name: MODEL_PATH
-              value: /hf/snapshots/3260a77d6f04ad2a5b227b1915b6a1d148140fad/UD-Q4_K_XL
+              value: Compact
             - name: CONTEXT
               value: 128k
             - name: API_KEY
@@ -47,9 +45,6 @@ spec:
           volumeMounts:
             - name: data
               mountPath: /data
-            - name: qwen4
-              mountPath: /hf
-              readOnly: true
             - name: shm
               mountPath: /dev/shm
       volumes:
@@ -57,10 +52,6 @@ spec:
           hostPath:
             path: /var/lib/rancher/k3s/storage/strata
             type: DirectoryOrCreate
-        - name: qwen4
-          hostPath:
-            path: /var/lib/rancher/k3s/storage/llama-cpp/models--unsloth--Qwen4-35B-A3B-GGUF
-            type: Directory
         - name: shm
           emptyDir:
             medium: Memory

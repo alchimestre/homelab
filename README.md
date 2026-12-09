@@ -199,7 +199,7 @@ Ansible installs k3s, Cilium, Argo CD and the Secrets kept out of Git; Argo CD t
 | `cluster/gpu-operator.yaml` | NVIDIA GPU Operator and the time-slicing config |
 | `cluster/llama-cpp.yaml` | llama.cpp server with one GPU, reachable inside the cluster only, behind the internal API key; the model, context size and `llama-server` options are its `args`; models stored on the data disk |
 | `cluster/llama-coder.yaml` | Small code-completion model on the CPU, reached through the proxy by requests whose `model` is `ggml-org/Qwen2.5-Coder-1.5B-Q8_0-GGUF` |
-| `cluster/strata.yaml` | Strata engine serving the same Qwen4 GGUF files from llama.cpp's model folder, over plain HTTP inside the cluster; while it holds the GPU, `cluster/llama-cpp.yaml` has `replicas: 0` and the proxy's `BACKEND_HOST` names `strata-backend` |
+| `cluster/strata.yaml` | Strata engine serving its Compact build of Qwen4, downloaded into `/var/lib/rancher/k3s/storage/strata`, over plain HTTP inside the cluster; while it holds the GPU, `cluster/llama-cpp.yaml` has `replicas: 0` and the proxy's `BACKEND_HOST` names `strata-backend` |
 | `cluster/llama-proxy.yaml` | Proxy published over HTTPS on port 8080 of the server: checks the caller's API key, forwards to llama.cpp, and logs one JSON line per request with caller, prompt and generated tokens |
 
 ### Generated, untracked
