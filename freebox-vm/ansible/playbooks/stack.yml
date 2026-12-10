@@ -31,6 +31,9 @@
     # Equals argocd_http_port in provision/group_vars/all.yml.
     argocd_port: 8081
     nemeton_port: 8090
+    factories_port: 8091
+    factories_user: factories
+    factories_password: "{{ lookup('ansible.builtin.env', 'FACTORIES_PASSWORD', default=Undefined) }}"
     llama_files_dir: "{{ playbook_dir }}/../../.."
     hermes_llama_settings:
       providers:
@@ -89,7 +92,7 @@
         state: directory
         mode: "0755"
 
-    - name: Route grafana.STACK_DOMAIN and argo.STACK_DOMAIN to the GPU server
+    - name: Route grafana.STACK_DOMAIN, argo.STACK_DOMAIN and factories.STACK_DOMAIN to the GPU server
       ansible.builtin.template:
         src: gpu-server-routes.yml.j2
         dest: "{{ stack_dir }}/traefik/gpu-server.yml"

@@ -12,6 +12,18 @@ http:
       tls:
         certResolver: le
       service: argocd
+    factories:
+      rule: Host(`factories.{{ stack_domain }}`)
+      entryPoints: [websecure]
+      tls:
+        certResolver: le
+      service: factories
+      middlewares: [factories-auth]
+  middlewares:
+    factories-auth:
+      basicAuth:
+        users:
+          - "{{ factories_user }}:{{ factories_password | password_hash('bcrypt') }}"
   services:
     grafana:
       loadBalancer:
@@ -21,3 +33,7 @@ http:
       loadBalancer:
         servers:
           - url: http://{{ llama_server_ip }}:{{ argocd_port }}
+    factories:
+      loadBalancer:
+        servers:
+          - url: http://{{ llama_server_ip }}:{{ factories_port }}

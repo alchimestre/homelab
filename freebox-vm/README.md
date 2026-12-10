@@ -12,6 +12,7 @@ Infrastructure for an Arch Linux ARM VM on a Freebox that runs one Docker Compos
 | 🤖 Hermes Agent | `https://hermes.STACK_DOMAIN` | Agent that runs on your Claude subscription through Claude Code |
 | 📈 Grafana | `https://grafana.STACK_DOMAIN` | Logs of the GPU server's cluster; runs on the GPU server, routed when `LLAMA_SERVER_IP` is set |
 | 🐙 Argo CD | `https://argo.STACK_DOMAIN` | GitOps for the GPU server's cluster; runs on the GPU server, routed when `LLAMA_SERVER_IP` is set |
+| 🏭 Factories | `https://factories.STACK_DOMAIN` | Live diagram of the software factories on the GPU server's cluster; sign in as `factories` with `FACTORIES_PASSWORD`; routed when `LLAMA_SERVER_IP` is set |
 | 📊 alchiviz | `https://viz.STACK_DOMAIN` | Built from its GitHub `main`; rebuilt within 5 minutes of a push |
 | 📁 FileBrowser Quantum | `https://files.STACK_DOMAIN` | File manager for `/opt/stack/files` and the Freebox share |
 
@@ -148,7 +149,8 @@ Before the first apply, enable Full Stack IP in the Freebox settings; the provid
 | Variable | Meaning |
 |---|---|
 | `GITHUB_MIRROR_TOKEN` | Read-only GitHub token (`Contents: read`, `Metadata: read` on all repositories); `forgejo-mirror` creates an hourly, private Forgejo pull mirror of every owned, non-fork, non-archived repository, and starts only when the token is set |
-| `LLAMA_SERVER_IP` | LAN address of the GPU server; when set, Hermes gets a `gpu-server` provider for its llama.cpp API, using `llama-api-keys/hermes` and `llama-tls.crt` from the repository root, and Traefik routes `grafana.STACK_DOMAIN` to its Grafana on port 3000 , `argo.STACK_DOMAIN` to its Argo CD on port 8081 and `nemeton.STACK_DOMAIN` to the Nemeton app on port 8090 |
+| `LLAMA_SERVER_IP` | LAN address of the GPU server; when set, Hermes gets a `gpu-server` provider for its llama.cpp API, using `llama-api-keys/hermes` and `llama-tls.crt` from the repository root, and Traefik routes `grafana.STACK_DOMAIN` to its Grafana on port 3000 , `argo.STACK_DOMAIN` to its Argo CD on port 8081, `factories.STACK_DOMAIN` to the factories view on port 8091 and `nemeton.STACK_DOMAIN` to the Nemeton app on port 8090 |
+| `FACTORIES_PASSWORD` | Password of the user `factories` on `factories.STACK_DOMAIN`; required when `LLAMA_SERVER_IP` is set |
 
 ### Ports
 
