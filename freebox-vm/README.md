@@ -209,3 +209,8 @@ Before the first apply, enable Full Stack IP in the Freebox settings; the provid
 - One Soulseek account allows one client: stop every other client of `SLSK_USERNAME` before the stack starts.
 - Delete any router forward of port 30020 to another machine before `terraform apply`; the Freebox refuses a second forward of the same port.
 - spogo's cookies expire; after `spogo auth import` on this machine, rerun `stack.yml`.
+- soulseek-rs has no web UI. Its TUI attaches to the running daemon:
+
+  ```sh
+  ssh -t freebox@<vm> sudo docker exec -it stack-music-agent-1 soulseek-rs --daemon /data/slsk/daemon.sock
+  ```
