@@ -142,6 +142,7 @@ metadata:
   labels:
     grafana_dashboard: "1"
 data:
+  # shortcut: the Model variable lists models by hand (Loki variables read only stream labels, model is a parsed field); add one when a factory starts using it, or make model a stream label in Alloy.
   ai-factory-llm.json: |-
     {
       "uid": "ai-factory-llm",
@@ -208,6 +209,19 @@ data:
               "text": "All",
               "value": "$__all"
             }
+          },
+          {
+            "name": "model",
+            "type": "custom",
+            "label": "Model",
+            "query": "claude-opus-5-5,claude-sonnet-5-5,deepseek-flash,jev-latest,unsloth/Qwen4-35B-A3B-GGUF:UD-Q4_K_XL",
+            "includeAll": true,
+            "multi": true,
+            "allValue": ".+",
+            "current": {
+              "text": "All",
+              "value": "$__all"
+            }
           }
         ]
       },
@@ -229,7 +243,7 @@ data:
             {
               "refId": "A",
               "queryType": "instant",
-              "expr": "sum (sum_over_time({component=\"llm\", namespace=~\"$namespace\", pod=~\"$pod\"} | json cost | __error__=\"\" | unwrap cost [$__range]))"
+              "expr": "sum (sum_over_time({component=\"llm\", namespace=~\"$namespace\", pod=~\"$pod\"} | json model, cost | model=~\"$model\" | __error__=\"\" | unwrap cost [$__range]))"
             }
           ],
           "fieldConfig": {
@@ -264,7 +278,7 @@ data:
             {
               "refId": "A",
               "queryType": "instant",
-              "expr": "sum (count_over_time({component=\"llm\", namespace=~\"$namespace\", pod=~\"$pod\"} [$__range]))"
+              "expr": "sum (count_over_time({component=\"llm\", namespace=~\"$namespace\", pod=~\"$pod\"} | json model | model=~\"$model\" [$__range]))"
             }
           ],
           "fieldConfig": {
@@ -298,7 +312,7 @@ data:
             {
               "refId": "A",
               "queryType": "instant",
-              "expr": "sum (sum_over_time({component=\"llm\", namespace=~\"$namespace\", pod=~\"$pod\"} | json input | __error__=\"\" | unwrap input [$__range]))"
+              "expr": "sum (sum_over_time({component=\"llm\", namespace=~\"$namespace\", pod=~\"$pod\"} | json model, input | model=~\"$model\" | __error__=\"\" | unwrap input [$__range]))"
             }
           ],
           "fieldConfig": {
@@ -332,7 +346,7 @@ data:
             {
               "refId": "A",
               "queryType": "instant",
-              "expr": "sum (sum_over_time({component=\"llm\", namespace=~\"$namespace\", pod=~\"$pod\"} | json output | __error__=\"\" | unwrap output [$__range]))"
+              "expr": "sum (sum_over_time({component=\"llm\", namespace=~\"$namespace\", pod=~\"$pod\"} | json model, output | model=~\"$model\" | __error__=\"\" | unwrap output [$__range]))"
             }
           ],
           "fieldConfig": {
@@ -366,7 +380,7 @@ data:
             {
               "refId": "A",
               "queryType": "instant",
-              "expr": "sum (sum_over_time({component=\"llm\", namespace=~\"$namespace\", pod=~\"$pod\"} | json cacheRead | __error__=\"\" | unwrap cacheRead [$__range]))"
+              "expr": "sum (sum_over_time({component=\"llm\", namespace=~\"$namespace\", pod=~\"$pod\"} | json model, cacheRead | model=~\"$model\" | __error__=\"\" | unwrap cacheRead [$__range]))"
             }
           ],
           "fieldConfig": {
@@ -400,7 +414,7 @@ data:
             {
               "refId": "A",
               "queryType": "instant",
-              "expr": "sum (count_over_time({component=\"llm\", namespace=~\"$namespace\", pod=~\"$pod\"} | json stopReason | stopReason=\"error\" [$__range]))"
+              "expr": "sum (count_over_time({component=\"llm\", namespace=~\"$namespace\", pod=~\"$pod\"} | json model, stopReason | model=~\"$model\" | stopReason=\"error\" [$__range]))"
             }
           ],
           "fieldConfig": {
@@ -434,7 +448,7 @@ data:
             {
               "refId": "A",
               "legendFormat": "{{role}}",
-              "expr": "sum by (role) (sum_over_time({component=\"llm\", namespace=~\"$namespace\", pod=~\"$pod\"} | json role, cost | __error__=\"\" | unwrap cost [$__interval]))"
+              "expr": "sum by (role) (sum_over_time({component=\"llm\", namespace=~\"$namespace\", pod=~\"$pod\"} | json role, model, cost | model=~\"$model\" | __error__=\"\" | unwrap cost [$__interval]))"
             }
           ],
           "fieldConfig": {
@@ -467,7 +481,7 @@ data:
             {
               "refId": "A",
               "legendFormat": "{{model}}",
-              "expr": "sum by (model) (sum_over_time({component=\"llm\", namespace=~\"$namespace\", pod=~\"$pod\"} | json model, cost | __error__=\"\" | unwrap cost [$__interval]))"
+              "expr": "sum by (model) (sum_over_time({component=\"llm\", namespace=~\"$namespace\", pod=~\"$pod\"} | json model, cost | model=~\"$model\" | __error__=\"\" | unwrap cost [$__interval]))"
             }
           ],
           "fieldConfig": {
@@ -500,17 +514,17 @@ data:
             {
               "refId": "A",
               "legendFormat": "input",
-              "expr": "sum (sum_over_time({component=\"llm\", namespace=~\"$namespace\", pod=~\"$pod\"} | json input | __error__=\"\" | unwrap input [$__interval]))"
+              "expr": "sum (sum_over_time({component=\"llm\", namespace=~\"$namespace\", pod=~\"$pod\"} | json model, input | model=~\"$model\" | __error__=\"\" | unwrap input [$__interval]))"
             },
             {
               "refId": "B",
               "legendFormat": "output",
-              "expr": "sum (sum_over_time({component=\"llm\", namespace=~\"$namespace\", pod=~\"$pod\"} | json output | __error__=\"\" | unwrap output [$__interval]))"
+              "expr": "sum (sum_over_time({component=\"llm\", namespace=~\"$namespace\", pod=~\"$pod\"} | json model, output | model=~\"$model\" | __error__=\"\" | unwrap output [$__interval]))"
             },
             {
               "refId": "C",
               "legendFormat": "cache read",
-              "expr": "sum (sum_over_time({component=\"llm\", namespace=~\"$namespace\", pod=~\"$pod\"} | json cacheRead | __error__=\"\" | unwrap cacheRead [$__interval]))"
+              "expr": "sum (sum_over_time({component=\"llm\", namespace=~\"$namespace\", pod=~\"$pod\"} | json model, cacheRead | model=~\"$model\" | __error__=\"\" | unwrap cacheRead [$__interval]))"
             }
           ],
           "fieldConfig": {
@@ -537,7 +551,7 @@ data:
             {
               "refId": "A",
               "legendFormat": "{{role}}",
-              "expr": "quantile_over_time(0.95, {component=\"llm\", namespace=~\"$namespace\", pod=~\"$pod\"} | json role, durationMs | __error__=\"\" | unwrap durationMs [$__interval]) by (role)"
+              "expr": "quantile_over_time(0.95, {component=\"llm\", namespace=~\"$namespace\", pod=~\"$pod\"} | json role, model, durationMs | model=~\"$model\" | __error__=\"\" | unwrap durationMs [$__interval]) by (role)"
             }
           ],
           "fieldConfig": {
@@ -565,37 +579,37 @@ data:
               "refId": "A",
               "queryType": "instant",
               "format": "table",
-              "expr": "sum by (namespace, role, model) (count_over_time({component=\"llm\", namespace=~\"$namespace\", pod=~\"$pod\"} | json namespace, role, model [$__range]))"
+              "expr": "sum by (namespace, role, model) (count_over_time({component=\"llm\", namespace=~\"$namespace\", pod=~\"$pod\"} | json namespace, role, model | model=~\"$model\" [$__range]))"
             },
             {
               "refId": "B",
               "queryType": "instant",
               "format": "table",
-              "expr": "sum by (namespace, role, model) (sum_over_time({component=\"llm\", namespace=~\"$namespace\", pod=~\"$pod\"} | json namespace, role, model, input | __error__=\"\" | unwrap input [$__range]))"
+              "expr": "sum by (namespace, role, model) (sum_over_time({component=\"llm\", namespace=~\"$namespace\", pod=~\"$pod\"} | json namespace, role, model, input | model=~\"$model\" | __error__=\"\" | unwrap input [$__range]))"
             },
             {
               "refId": "C",
               "queryType": "instant",
               "format": "table",
-              "expr": "sum by (namespace, role, model) (sum_over_time({component=\"llm\", namespace=~\"$namespace\", pod=~\"$pod\"} | json namespace, role, model, output | __error__=\"\" | unwrap output [$__range]))"
+              "expr": "sum by (namespace, role, model) (sum_over_time({component=\"llm\", namespace=~\"$namespace\", pod=~\"$pod\"} | json namespace, role, model, output | model=~\"$model\" | __error__=\"\" | unwrap output [$__range]))"
             },
             {
               "refId": "D",
               "queryType": "instant",
               "format": "table",
-              "expr": "sum by (namespace, role, model) (sum_over_time({component=\"llm\", namespace=~\"$namespace\", pod=~\"$pod\"} | json namespace, role, model, cacheRead | __error__=\"\" | unwrap cacheRead [$__range]))"
+              "expr": "sum by (namespace, role, model) (sum_over_time({component=\"llm\", namespace=~\"$namespace\", pod=~\"$pod\"} | json namespace, role, model, cacheRead | model=~\"$model\" | __error__=\"\" | unwrap cacheRead [$__range]))"
             },
             {
               "refId": "E",
               "queryType": "instant",
               "format": "table",
-              "expr": "sum by (namespace, role, model) (sum_over_time({component=\"llm\", namespace=~\"$namespace\", pod=~\"$pod\"} | json namespace, role, model, cost | __error__=\"\" | unwrap cost [$__range]))"
+              "expr": "sum by (namespace, role, model) (sum_over_time({component=\"llm\", namespace=~\"$namespace\", pod=~\"$pod\"} | json namespace, role, model, cost | model=~\"$model\" | __error__=\"\" | unwrap cost [$__range]))"
             },
             {
               "refId": "F",
               "queryType": "instant",
               "format": "table",
-              "expr": "avg by (namespace, role, model) (avg_over_time({component=\"llm\", namespace=~\"$namespace\", pod=~\"$pod\"} | json role, model, durationMs | __error__=\"\" | unwrap durationMs [$__range]))"
+              "expr": "avg by (namespace, role, model) (avg_over_time({component=\"llm\", namespace=~\"$namespace\", pod=~\"$pod\"} | json role, model, durationMs | model=~\"$model\" | __error__=\"\" | unwrap durationMs [$__range]))"
             }
           ],
           "transformations": [
@@ -684,7 +698,7 @@ data:
           "targets": [
             {
               "refId": "A",
-              "expr": "{component=\"llm\", namespace=~\"$namespace\", pod=~\"$pod\"} | json | line_format \"{{.role}} {{.model}} in={{.input}} out={{.output}} cache={{.cacheRead}} ${{.cost}} {{.durationMs}}ms {{.stopReason}} {{.feature}}\""
+              "expr": "{component=\"llm\", namespace=~\"$namespace\", pod=~\"$pod\"} | json | model=~\"$model\" | line_format \"{{.role}} {{.model}} in={{.input}} out={{.output}} cache={{.cacheRead}} ${{.cost}} {{.durationMs}}ms {{.stopReason}} {{.feature}}\""
             }
           ],
           "options": {
