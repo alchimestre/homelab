@@ -1,4 +1,4 @@
-- name: Deploy Traefik, Forgejo, Hermes, alchiviz and FileBrowser
+- name: Deploy Traefik, Forgejo, Hermes, alchiviz, FileBrowser and music-agent
   hosts: freebox_vm
   vars:
     stack_dir: /opt/stack
@@ -27,6 +27,17 @@
     freebox_smb_password: "{{ lookup('ansible.builtin.env', 'FREEBOX_SMB_PASSWORD', default=Undefined) }}"
     freebox_smb_hidden_dir: "{{ lookup('ansible.builtin.env', 'FREEBOX_SMB_HIDDEN_DIR', default=Undefined) }}"
     llama_server_ip: "{{ lookup('ansible.builtin.env', 'LLAMA_SERVER_IP') }}"
+    music_agent_harness_token: "{{ lookup('ansible.builtin.env', 'MUSIC_AGENT_HARNESS_TOKEN', default=Undefined) }}"
+    music_agent_playlist: "{{ lookup('ansible.builtin.env', 'MUSIC_AGENT_PLAYLIST', default=Undefined) }}"
+    slsk_username: "{{ lookup('ansible.builtin.env', 'SLSK_USERNAME', default=Undefined) }}"
+    slsk_password: "{{ lookup('ansible.builtin.env', 'SLSK_PASSWORD', default=Undefined) }}"
+    # Equals the router port forward in terraform/main.tf.
+    slsk_listen_port: 30020
+    acoustid_api_key: "{{ lookup('ansible.builtin.env', 'ACOUSTID_API_KEY', default=Undefined) }}"
+    musicbrainz_contact: "{{ lookup('ansible.builtin.env', 'MUSICBRAINZ_CONTACT', default=Undefined) }}"
+    discogs_token: "{{ lookup('ansible.builtin.env', 'DISCOGS_TOKEN', default=Undefined) }}"
+    spogo_cookies: "{{ lookup('ansible.builtin.env', 'SPOGO_COOKIES', default=Undefined) }}"
+    swap_size_gib: 2
     grafana_port: 3000
     # Equals argocd_http_port in provision/group_vars/all.yml.
     argocd_port: 8081
@@ -134,6 +145,50 @@
       when: llama_server_ip | length > 0
       notify: Restart Hermes
 
+    - name: Create the swap file that lets the music pipeline run beside the stack in 2 GB of RAM
+      ansible.builtin.command:
+        argv: [sh, -c, "fallocate -l {{ swap_size_gib }}G /swapfile && chmod 600 /swapfile && mkswap /swapfile"]
+        creates: /swapfile
+
+    - name: Install the swap unit
+      ansible.builtin.copy:
+        content: |
+          [Swap]
+          What=/swapfile
+
+          [Install]
+          WantedBy=swap.target
+        dest: /etc/systemd/system/swapfile.swap
+        mode: "0644"
+
+    - name: Turn the swap file on
+      ansible.builtin.systemd_service:
+        name: swapfile.swap
+        daemon_reload: true
+        enabled: true
+        state: started
+
+    - name: Create the music-agent folders
+      ansible.builtin.file:
+        path: "{{ stack_dir }}/music-agent/spogo"
+        state: directory
+        mode: "0700"
+
+    # A bind-mounted file that does not exist yet becomes a directory, so the certificate precedes the stack start.
+    - name: Copy the spogo cookie session for music-agent
+      ansible.builtin.copy:
+        src: "{{ spogo_cookies }}"
+        dest: "{{ stack_dir }}/music-agent/spogo/cookies.json"
+        mode: "0600"
+      notify: Restart music-agent
+
+    - name: Copy the llama.cpp certificate for music-agent
+      ansible.builtin.copy:
+        src: "{{ llama_files_dir }}/llama-tls.crt"
+        dest: "{{ stack_dir }}/music-agent/llama-tls.crt"
+        mode: "0644"
+      notify: Restart music-agent
+
     - name: Read the Hermes config
       ansible.builtin.slurp:
         src: "{{ stack_dir }}/hermes/config.yaml"
@@ -237,4 +292,10 @@
       community.docker.docker_compose_v2:
         project_src: "{{ stack_dir }}"
         services: [hermes]
+        state: restarted
+
+    - name: Restart music-agent
+      community.docker.docker_compose_v2:
+        project_src: "{{ stack_dir }}"
+        services: [music-agent]
         state: restarted

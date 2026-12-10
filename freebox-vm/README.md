@@ -15,6 +15,7 @@ Infrastructure for an Arch Linux ARM VM on a Freebox that runs one Docker Compos
 | 🏭 Factories | `https://factories.STACK_DOMAIN` | Live diagram of the software factories on the GPU server's cluster; sign in as `factories` with `FACTORIES_PASSWORD`; routed when `LLAMA_SERVER_IP` is set |
 | 📊 alchiviz | `https://viz.STACK_DOMAIN` | Built from its GitHub `main`; rebuilt within 5 minutes of a push |
 | 📁 FileBrowser Quantum | `https://files.STACK_DOMAIN` | File manager for `/opt/stack/files` and the Freebox share |
+| 🎵 music-agent | Port 30020 (Soulseek) | Watches a Spotify playlist; downloads, normalizes and tags its tracks into the Freebox share, and shares them and `Musiques` on Soulseek. Built from the GitHub `main` of `music-agent-pi-durable` |
 
 ## How it is built
 
@@ -120,7 +121,7 @@ Before the first apply, enable Full Stack IP in the Freebox settings; the provid
 | Playbook | Effect |
 |---|---|
 | `ansible/playbooks/update.yml` | `pacman -Syu`, reboot if the running kernel was replaced |
-| `ansible/playbooks/stack.yml` | Deploys `stack/` to `/opt/stack`, creates the Forgejo admin, installs the alchiviz update timer, Claude Code and the Hermes Claude subscription plugin |
+| `ansible/playbooks/stack.yml` | Deploys `stack/` to `/opt/stack`, creates the Forgejo admin, installs the alchiviz update timer, Claude Code, the Hermes Claude subscription plugin, a 2 GiB swap file, and music-agent's spogo cookies and llama.cpp certificate |
 
 ## Configuration
 
@@ -143,6 +144,11 @@ Before the first apply, enable Full Stack IP in the Freebox settings; the provid
 | `FILEBROWSER_ADMIN_PASSWORD` | Password of the FileBrowser user `admin` |
 | `FREEBOX_SMB_SHARE`, `FREEBOX_SMB_USER`, `FREEBOX_SMB_PASSWORD` | Windows share of the Freebox that FileBrowser manages, for example `NVME`, and its login from the Freebox file-sharing settings |
 | `FREEBOX_SMB_HIDDEN_DIR` | Folder of that share hidden from FileBrowser: the first folder of `freebox_storage_dir`, which holds the VM disk |
+| `MUSIC_AGENT_PLAYLIST` | Spotify playlist music-agent downloads, for example `spotify:playlist:<id>` |
+| `MUSIC_AGENT_HARNESS_TOKEN` | Bearer token of music-agent's status API; from `openssl rand -hex 24` |
+| `SLSK_USERNAME`, `SLSK_PASSWORD` | Soulseek account |
+| `ACOUSTID_API_KEY`, `MUSICBRAINZ_CONTACT`, `DISCOGS_TOKEN` | Track identification services |
+| `SPOGO_COOKIES` | Path on this machine of spogo's cookie file, written by `spogo auth import` |
 
 ### Optional
 
@@ -158,6 +164,7 @@ Before the first apply, enable Full Stack IP in the Freebox settings; the provid
 |---|---|
 | 80, 443 | Traefik; certificates from Let's Encrypt (TLS-ALPN challenge) |
 | 2222 | Forgejo SSH |
+| 30020 | music-agent's Soulseek client |
 
 ## Limits
 
@@ -168,7 +175,8 @@ Before the first apply, enable Full Stack IP in the Freebox settings; the provid
 - Terraform state is local at `terraform/terraform.tfstate` and is gitignored. Back it up; without it, the Freebox objects must be imported by hand.
 - `terraform plan` reads `image/out/freebox-vm.qcow2` to compute its checksum; build the image first.
 - `freebox_storage_dir` starts with a disk that must already exist on the Freebox (for example an attached SSD); Terraform creates only the folders below it.
-- `disk_size_gib` defaults to 16; raise it and restart the VM, and cloud-init grows the root filesystem at boot.
+- `disk_size_gib` defaults to 16; raising it makes Terraform recreate the VM on the same disk, and cloud-init grows the root filesystem at boot.
+- The Freebox gives VMs 2 CPUs and 2048 MB in total; `vcpus` and `memory_mb` cannot go higher.
 
 ### Network and DNS
 
@@ -193,3 +201,11 @@ Before the first apply, enable Full Stack IP in the Freebox settings; the provid
 
 - Hermes runs on the Claude subscription through Claude Code. `extra_usage: stop` with a 97 % reserve refuses requests near the plan limit, but one request can still cross it and bill usage credits; turn usage credits off in the Claude account settings to rule out extra charges.
 - Hermes runs one Claude Code process at a time (`max_concurrent: 1`); each one uses about 250 MB of RAM. The stack peaks near 2 GB.
+
+### music-agent
+
+- music-agent writes to `Loseless Tracks` and `Losy Tracks` at the root of `FREEBOX_SMB_SHARE`, and shares them and `Musiques`; the three folders must exist.
+- Its review step calls the GPU server's llama.cpp with `llama-api-key` and `llama-tls.crt` from the repository root; set `LLAMA_SERVER_IP`.
+- One Soulseek account allows one client: stop every other client of `SLSK_USERNAME` before the stack starts.
+- Delete any router forward of port 30020 to another machine before `terraform apply`; the Freebox refuses a second forward of the same port.
+- spogo's cookies expire; after `spogo auth import` on this machine, rerun `stack.yml`.

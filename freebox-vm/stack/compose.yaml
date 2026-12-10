@@ -125,6 +125,38 @@ services:
       traefik.http.routers.filebrowser.tls.certresolver: le
       traefik.http.services.filebrowser.loadbalancer.server.port: "80"
 
+  music-agent:
+    build: https://github.com/alchimestre/music-agent-pi-durable.git#main
+    restart: unless-stopped
+    # The loop stops a running pass with SIGINT so music-agent can release its locks.
+    stop_grace_period: 60s
+    # The kernel kills this service's ffmpeg or normalizer first when the 2 GB run out, not Hermes or Forgejo.
+    oom_score_adj: 500
+    environment:
+      HARNESS_TOKEN: ${MUSIC_AGENT_HARNESS_TOKEN:?}
+      PLAYLIST: ${MUSIC_AGENT_PLAYLIST:?}
+      SLSK_USERNAME: ${SLSK_USERNAME:?}
+      SLSK_PASSWORD: ${SLSK_PASSWORD:?}
+      SLSK_LISTEN_PORT: "${SLSK_LISTEN_PORT:?}"
+      ACOUSTID_API_KEY: ${ACOUSTID_API_KEY:?}
+      MUSICBRAINZ_CONTACT: ${MUSICBRAINZ_CONTACT:?}
+      DISCOGS_TOKEN: ${DISCOGS_TOKEN:?}
+      LLAMA_API_KEY: ${MUSIC_AGENT_LLAMA_API_KEY:?}
+      NODE_EXTRA_CA_CERTS: /etc/llama/tls.crt
+    extra_hosts: ["gpu-server:${LLAMA_SERVER_IP:-127.0.0.1}"]
+    # Soulseek advertises this port, so the router forwards the same number.
+    ports:
+      - "${SLSK_LISTEN_PORT:?}:${SLSK_LISTEN_PORT:?}"
+    volumes:
+      - music-agent:/data
+      - ./music-agent/spogo:/data/spogo
+      - ./music-agent/llama-tls.crt:/etc/llama/tls.crt:ro
+      - freebox:/freebox
+      # Hides the folder that holds this VM's disk; deleting it destroys the VM.
+      - type: tmpfs
+        target: /freebox/${FREEBOX_SMB_HIDDEN_DIR:?}
+        read_only: true
+
 networks:
   default:
     name: web
@@ -138,6 +170,7 @@ volumes:
   letsencrypt:
   forgejo-mirror:
   filebrowser:
+  music-agent:
   freebox:
     driver_opts:
       type: cifs

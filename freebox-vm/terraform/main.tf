@@ -11,6 +11,8 @@ locals {
     http        = 80
     https       = 443
     forgejo_ssh = 2222
+    # Equals slsk_listen_port in ansible/playbooks/stack.yml; Soulseek advertises it.
+    soulseek    = 30020
   }
 }
 
