@@ -10,6 +10,8 @@ data:
     import json
     import os
     import re
+    import select
+    import socket
     import ssl
     import threading
     import time
@@ -28,6 +30,7 @@ data:
     CODER_MODEL = os.environ["CODER_MODEL"]
     BACKEND_TIMEOUT_SECONDS = 600
     READ_SIZE = 65536
+    CALLER_POLL_SECONDS = 1
     SSE_PREFIX = b"data: "
     UNAUTHENTICATED_PATHS = {"/health"}
     # Callers sharing one key, such as the factories, name their namespace here; it becomes `<caller>/<namespace>`.
@@ -134,18 +137,57 @@ data:
             headers = {k: v for k, v in self.headers.items() if k.lower() not in HOP_BY_HOP}
             headers["Authorization"] = f"Bearer {BACKEND_API_KEY}"
             backend = connect(body)
+            done = threading.Event()
+            gone = threading.Event()
             try:
                 backend.request(self.command, self.path, body=body, headers=headers)
+                threading.Thread(target=self.watch_caller, args=(backend, done, gone), daemon=True).start()
                 response = backend.getresponse()
             except OSError as error:
+                done.set()
                 backend.close()
+                if gone.is_set():
+                    self.close_connection = True
+                    return {"client_disconnected": True}
                 self.send_error(502, f"{backend.host} unreachable")
                 return {"status": 502, "error": str(error)}
             record["status"] = response.status
             try:
-                return self.stream_back(response)
+                counts = self.stream_back(response)
+            except http.client.HTTPException:
+                # Shutting the engine connection mid-stream cuts the chunked body short.
+                if not gone.is_set():
+                    raise
+                counts = {}
             finally:
+                done.set()
                 backend.close()
+            if gone.is_set():
+                self.close_connection = True
+                return {**counts, "client_disconnected": True}
+            return counts
+
+        def watch_caller(self, backend, done, gone):
+            # The engine stops a request only when its connection closes; while it reads a long prompt the proxy
+            # writes nothing to the caller, so a caller that left would otherwise keep a slot busy for minutes.
+            while not done.wait(CALLER_POLL_SECONDS):
+                readable, _, _ = select.select([self.connection], [], [], 0)
+                if readable and not self.caller_alive():
+                    gone.set()
+                    upstream = backend.sock
+                    if upstream is not None:
+                        try:
+                            upstream.shutdown(socket.SHUT_RDWR)
+                        except OSError:
+                            pass
+                    return
+
+        def caller_alive(self):
+            try:
+                # socket.socket.recv peeks the raw TCP stream, also under the TLS listener, where SSLSocket refuses flags.
+                return bool(socket.socket.recv(self.connection, 1, socket.MSG_PEEK))
+            except OSError:
+                return False
 
         def stream_back(self, response):
             self.send_response(response.status)
@@ -199,7 +241,7 @@ spec:
         app: llama-proxy
       annotations:
         # Bump on every change to proxy.py: pods restart only when this template changes.
-        llama-proxy/code-revision: "7"
+        llama-proxy/code-revision: "8"
     spec:
       containers:
         - name: proxy
