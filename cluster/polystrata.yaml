@@ -34,8 +34,10 @@ spec:
               path = sys.argv[1]
               config = json.load(open(path))
               config["reasoning_effort"] = "low"
-              if "--kv-resident" not in config["args"]:
-                  config["args"] += ["--kv-resident", "32768"]
+              args = config["args"]
+              if "--kv-resident" in args:
+                  del args[args.index("--kv-resident"):args.index("--kv-resident") + 2]
+              args += ["--kv-resident", "65536"]
               json.dump(config, open(path, "w"), indent=1)
               EOF
               exec terminal/run-qwen4-qwen4-35b-a3b-abliterated-ud-iq2_xs.sh
