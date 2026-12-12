@@ -30,10 +30,6 @@ spec:
               value: 128k
             - name: PARALLEL
               value: "4"
-            # Reads Qwen4-35B-A3B-Vision.strata beside MODEL_PATH; a missing file is downloaded there at start.
-            # cpu keeps the picture reader off the 8 GB card, whose VRAM the experts need.
-            - name: VISION
-              value: "cpu"
             # Thinking effort has no variable: it is "effort": "low" in /data/config/strata/launch-presets/docker.json.
             - name: API_KEY
               valueFrom:
