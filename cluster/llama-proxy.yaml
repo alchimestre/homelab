@@ -19,7 +19,7 @@ data:
     LISTEN_PORT = int(os.environ["LISTEN_PORT"])
     BACKEND_HOST = os.environ["BACKEND_HOST"]
     BACKEND_PORT = int(os.environ["BACKEND_PORT"])
-    # "false" for an engine without TLS, such as Strata; the code-completion server always uses TLS.
+    # "false" for an engine without TLS, such as PolyStrata; the code-completion server always uses TLS.
     BACKEND_TLS = os.environ["BACKEND_TLS"] == "true"
     BACKEND_API_KEY = os.environ["BACKEND_API_KEY"]
     CALLER_KEYS_FILE = os.environ["CALLER_KEYS_FILE"]
@@ -251,7 +251,7 @@ spec:
             - name: LISTEN_PORT
               value: "8080"
             - name: BACKEND_HOST
-              value: strata-backend.default.svc
+              value: polystrata-backend.default.svc
             - name: BACKEND_TLS
               value: "false"
             - name: BACKEND_PORT

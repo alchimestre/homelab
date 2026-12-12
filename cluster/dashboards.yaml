@@ -11,7 +11,7 @@ data:
     {
       "uid": "llama-cpp-usage",
       "title": "Qwen usage",
-      "tags": ["strata", "llama.cpp", "llama-proxy"],
+      "tags": ["polystrata", "llama.cpp", "llama-proxy"],
       "timezone": "browser",
       "refresh": "1m",
       "time": { "from": "now-7d", "to": "now" },

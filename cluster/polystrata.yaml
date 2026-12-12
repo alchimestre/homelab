@@ -1,0 +1,82 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: polystrata
+  namespace: default
+spec:
+  # Recreate: a rolling update would wait forever for the GPU the old pod still holds.
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app: polystrata
+  template:
+    metadata:
+      labels:
+        app: polystrata
+    spec:
+      terminationGracePeriodSeconds: 120
+      containers:
+        - name: polystrata
+          image: ubuntu:24.04
+          # /data/src is PolyStrata v0.2.20-poly.12 with a standalone Python in terminal/python, both put there by hand (README).
+          workingDir: /data/src
+          command: ["/bin/bash", "-c"]
+          args:
+            - |
+              set -e
+              ./setup.sh --family qwen4 --custom-gguf /data/models/qwen4-abliterated-UD-IQ2_XS \
+                --context 131072 --parallel 4 --vision cpu --host 0.0.0.0 --port 8080 \
+                --api-key "$API_KEY" --data-dir /data/PolyStrata-data --yes --no-start --no-browser
+              terminal/python/bin/python3 -c 'import json, sys; p = sys.argv[1]; c = json.load(open(p)); c["reasoning_effort"] = "low"; json.dump(c, open(p, "w"), indent=1)' \
+                terminal/strata-qwen4-qwen4-35b-a3b-abliterated-ud-iq2_xs.json
+              exec terminal/run-qwen4-qwen4-35b-a3b-abliterated-ud-iq2_xs.sh
+          env:
+            - name: STRATA_BATCH_MTP
+              value: "1"
+            # The default, releases/latest, lacks the engine built from this checkout's source.
+            - name: STRATA_POLY_PREBUILT_URL
+              value: https://github.com/simplexai-labs/PolyStrata/releases/download/v0.2.20-poly.12/
+            # ubuntu:24.04 ships no CA bundle; certifi comes with setup's Python packages.
+            - name: SSL_CERT_FILE
+              value: /data/src/terminal/python/lib/python3.12/site-packages/certifi/cacert.pem
+            - name: API_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: llama-cpp-api-key
+                  key: api-key
+          ports:
+            - containerPort: 8080
+          readinessProbe:
+            httpGet:
+              path: /health
+              port: 8080
+          resources:
+            limits:
+              nvidia.com/gpu: 1
+          volumeMounts:
+            - name: data
+              mountPath: /data
+            - name: shm
+              mountPath: /dev/shm
+      volumes:
+        - name: data
+          hostPath:
+            path: /var/lib/rancher/k3s/storage/polystrata
+            type: Directory
+        - name: shm
+          emptyDir:
+            medium: Memory
+            sizeLimit: 2Gi
+---
+# In-cluster only: llama-proxy forwards to it over plain HTTP.
+apiVersion: v1
+kind: Service
+metadata:
+  name: polystrata-backend
+  namespace: default
+spec:
+  selector:
+    app: polystrata
+  ports:
+    - port: 8080

@@ -1,19 +1,19 @@
 <p align="center">
-  <img src="docs/assets/hero.svg" width="100%" alt="homelab: a GPU server running Qwen4 on the Strata engine in k3s, and a Freebox VM running a Docker Compose stack, both rebuilt from this repository">
+  <img src="docs/assets/hero.svg" width="100%" alt="homelab: a GPU server running Qwen4 on the PolyStrata engine in k3s, and a Freebox VM running a Docker Compose stack, both rebuilt from this repository">
 </p>
 
-Infrastructure as code for a GPU server that serves Qwen4 35B on the Strata engine from single-node k3s, and for a Freebox VM that runs a Docker Compose stack. GPU server commands run from a Mac; the network boot needs a boot server wired to the same network as the server.
+Infrastructure as code for a GPU server that serves Qwen4 35B on the PolyStrata engine from single-node k3s, and for a Freebox VM that runs a Docker Compose stack. GPU server commands run from a Mac; the network boot needs a boot server wired to the same network as the server.
 
 | Part | Paths | What runs | Guide |
 |---|---|---|---|
-| 🖥️ GPU server | `provision/`, `bootstrap/`, `cluster/` | Ubuntu Server 24.04, k3s, Cilium, Argo CD, Kata Containers, cert-manager, Loki, NVIDIA GPU Operator, Strata, llama.cpp | This page |
+| 🖥️ GPU server | `provision/`, `bootstrap/`, `cluster/` | Ubuntu Server 24.04, k3s, Cilium, Argo CD, Kata Containers, cert-manager, Loki, NVIDIA GPU Operator, PolyStrata, llama.cpp | This page |
 | 📦 Freebox VM | `freebox-vm/` | Traefik, Forgejo, Hermes Agent, alchiviz, FileBrowser Quantum | [`freebox-vm/README.md`](freebox-vm/README.md) |
 
 ## 🧠 Models
 
 | Model | Engine | Runs on | Serves | Measured |
 |---|---|---|---|---|
-| Qwen4 35B A3B, abliterated Compact pack | Strata | RTX 3070, 8 GB | Chat, tools and agents; 128k context, 4 requests at once | 48–65 tokens/s generated, about 350 tokens/s read |
+| Qwen4 35B A3B, abliterated UD-IQ2_XS GGUF | PolyStrata | RTX 3070, 8 GB; pictures on the CPU | Chat, pictures, tools and agents; 128k context, 4 requests at once | 115–137 tokens/s generated, about 1,640 tokens/s read |
 | Qwen2.5-Coder 1.5B, Q8 | llama.cpp | CPU, 4 threads | Code completion as you type | 0.3–0.6 s per suggestion |
 
 Thinking defaults to effort `low`; send `"reasoning_effort": "none"` for answers about 5 times faster, as on a 1,700-token code review: 18 s instead of 101 s.
@@ -28,9 +28,9 @@ flowchart LR
   subgraph server["GPU server"]
     ubuntu --> k3s["k3s, Cilium"] --> argocd["Argo CD"]
     argocd --> platform["Kata, cert-manager, Loki"]
-    argocd --> operator["NVIDIA GPU Operator"] --> strata["Strata: Qwen4 35B on the GPU"]
+    argocd --> operator["NVIDIA GPU Operator"] --> polystrata["PolyStrata: Qwen4 35B on the GPU"]
     argocd --> proxy["llama-proxy: API keys, HTTPS on port 8080"]
-    proxy --> strata
+    proxy --> polystrata
     proxy --> coder["llama.cpp: Qwen2.5-Coder on the CPU"]
   end
   clients["Mac, editors, agents, pods"] -- "API key" --> proxy
@@ -84,6 +84,28 @@ Ansible installs k3s, Cilium, Argo CD and the Secrets kept out of Git; Argo CD t
    export KUBECONFIG=$PWD/kubeconfig
    ```
 
+## 📥 Fill the PolyStrata folder
+
+Run on the GPU server as root, once after a fresh data disk; the `polystrata` pod does not serve until all three are there.
+
+1. Put the PolyStrata source in place.
+
+   ```sh
+   cd /var/lib/rancher/k3s/storage/polystrata && git clone --depth 1 --branch v0.2.20-poly.12 https://github.com/simplexai-labs/PolyStrata src
+   ```
+
+2. Put a standalone Python 3.12 inside it, where `setup.sh` looks first.
+
+   ```sh
+   cd /var/lib/rancher/k3s/storage/polystrata/src/terminal && curl -fLo /tmp/python.tgz https://github.com/astral-sh/python-build-standalone/releases/download/20261009/cpython-3.12.15%2B20261009-x86_64-unknown-linux-gnu-install_only.tar.gz && echo "5864001bf969db329fadc2b654c4878c6027d170c6bd77e28f88666260bcaf63  /tmp/python.tgz" | sha256sum -c - && tar xzf /tmp/python.tgz
+   ```
+
+3. Download the model and its picture reader, then check them against the repository's `SHA256SUMS.txt`.
+
+   ```sh
+   mkdir -p /var/lib/rancher/k3s/storage/polystrata/models/qwen4-abliterated-UD-IQ2_XS && cd $_ && for f in UD-IQ2_XS/Qwen4-35B-A3B-abliterated-UD-IQ2_XS-00001-of-00002.gguf UD-IQ2_XS/Qwen4-35B-A3B-abliterated-UD-IQ2_XS-00002-of-00002.gguf mmproj-BF16.gguf; do curl -fLC - -o "$(basename $f)" "https://huggingface.co/SC117/Qwen4-35B-A3B-abliterated-UD-GGUF/resolve/main/$f"; done && sha256sum *.gguf
+   ```
+
 ## 3. ⚡ Use the GPU
 
 1. Trust the certificate in the login keychain, once per certificate, so browsers accept it.
@@ -107,7 +129,7 @@ Ansible installs k3s, Cilium, Argo CD and the Secrets kept out of Git; Argo CD t
 4. Check that the model sits in GPU memory.
 
    ```sh
-   kubectl exec deploy/strata -- nvidia-smi
+   kubectl exec deploy/polystrata -- nvidia-smi
    ```
 
 5. Print the Grafana password of user `admin`; Grafana is at `https://grafana.STACK_DOMAIN` once the Freebox VM sets `LLAMA_SERVER_IP`, see [`freebox-vm/README.md`](freebox-vm/README.md).
@@ -126,7 +148,7 @@ Ansible installs k3s, Cilium, Argo CD and the Secrets kept out of Git; Argo CD t
 
 | Client | Base URL | API key | Model |
 |---|---|---|---|
-| OpenAI-compatible chat tool on the Mac | `https://gpu-server:8080/v1` | `llama-api-keys/mac` | Any name; Strata answers with Qwen4 |
+| OpenAI-compatible chat tool on the Mac | `https://gpu-server:8080/v1` | `llama-api-keys/mac` | Any name; PolyStrata answers with Qwen4 |
 | Editor code completion, fill-in-the-middle | `https://gpu-server:8080/v1/completions` | `llama-api-keys/mac` | `ggml-org/Qwen2.5-Coder-1.5B-Q8_0-GGUF`, Qwen prompt format |
 | Pod in the cluster | `http://llama-proxy.default.svc:8090/v1` | The caller's own file in `llama-api-keys/` | Any name; send `X-Caller-Namespace` to split usage per namespace |
 
@@ -189,7 +211,7 @@ Ansible installs k3s, Cilium, Argo CD and the Secrets kept out of Git; Argo CD t
 |---|---|
 | `provision/install.yml` | Wakes the server and installs Ubuntu Server 24.04 unattended; erases the install disk |
 | `provision/usb.yml` | Builds an Ubuntu Server 24.04 ISO for a USB key that installs unattended after one confirmation; erases the install disk |
-| `provision/configure.yml` | Mounts the data disk, installs k3s without its built-in network plugin, deploys `bootstrap/`, waits for Argo CD to sync `cluster/`, checks that Strata sees the GPU, saves `kubeconfig`; safe to rerun |
+| `provision/configure.yml` | Mounts the data disk, installs k3s without its built-in network plugin, deploys `bootstrap/`, waits for Argo CD to sync `cluster/`, checks that PolyStrata sees the GPU, saves `kubeconfig`; safe to rerun |
 | `provision/group_vars/all.yml` | Settings shared by both playbooks |
 | `provision/inventory.example.yml` | Template for the untracked `provision/inventory.yml` |
 | `Brewfile` | Tools the steps above need |
@@ -210,11 +232,11 @@ Ansible installs k3s, Cilium, Argo CD and the Secrets kept out of Git; Argo CD t
 | `cluster/kata.yaml` | Kata Containers; adds the `kata-qemu-runtime-rs` runtime class, which runs a pod in its own virtual machine |
 | `cluster/cert-manager.yaml` | cert-manager and its CSI driver, which issue TLS certificates to pods |
 | `cluster/logging.yaml` | Loki, Grafana Alloy and Grafana in namespace `logging`: Alloy ships the stdout of every pod outside `logging` to Loki, kept 30 days; Grafana published over HTTP on port 3000 of the server, its links pointing at `root_url` |
-| `cluster/dashboards.yaml` | Grafana dashboard "Qwen usage": requests, prompt and generated tokens, speed per model and request duration per model, and tokens and requests per caller, all from the proxy's request records in Loki, so it covers Strata and the code model alike; also the AI factory LLM calls dashboard |
+| `cluster/dashboards.yaml` | Grafana dashboard "Qwen usage": requests, prompt and generated tokens, speed per model and request duration per model, and tokens and requests per caller, all from the proxy's request records in Loki, so it covers PolyStrata and the code model alike; also the AI factory LLM calls dashboard |
 | `cluster/gpu-operator.yaml` | NVIDIA GPU Operator and the time-slicing config |
-| `cluster/llama-cpp.yaml` | llama.cpp server with one GPU, reachable inside the cluster only, behind the internal API key; the model, context size and `llama-server` options are its `args`; models stored on the data disk; `replicas: 0` while Strata holds the GPU |
+| `cluster/llama-cpp.yaml` | llama.cpp server with one GPU, reachable inside the cluster only, behind the internal API key; the model, context size and `llama-server` options are its `args`; models stored on the data disk; `replicas: 0` while PolyStrata holds the GPU |
 | `cluster/llama-coder.yaml` | Small code-completion model on the CPU, reached through the proxy by requests whose `model` is `ggml-org/Qwen2.5-Coder-1.5B-Q8_0-GGUF` |
-| `cluster/strata.yaml` | Strata engine serving the abliterated Compact build of Qwen4 (`SC117/Qwen4-35B-A3B-abliterated-Strata`) from `/var/lib/rancher/k3s/storage/strata/abliterated`, which is filled by hand, over plain HTTP inside the cluster; while it holds the GPU, `cluster/llama-cpp.yaml` has `replicas: 0` and the proxy's `BACKEND_HOST` names `strata-backend` |
+| `cluster/polystrata.yaml` | PolyStrata engine serving the abliterated UD-IQ2_XS GGUF of Qwen4 (`SC117/Qwen4-35B-A3B-abliterated-UD-GGUF`) with picture input, from `/var/lib/rancher/k3s/storage/polystrata`, which is filled by hand (see [Fill the PolyStrata folder](#-fill-the-polystrata-folder)), over plain HTTP inside the cluster; while it holds the GPU, `cluster/llama-cpp.yaml` has `replicas: 0` and the proxy's `BACKEND_HOST` names `polystrata-backend` |
 | `cluster/llama-proxy.yaml` | Proxy published over HTTPS on port 8080 of the server and over plain HTTP on port 8090 inside the cluster: checks the caller's API key, forwards to `BACKEND_HOST`, or to the code model for requests naming `CODER_MODEL`, and logs one JSON line per request with caller, prompt and generated tokens |
 
 ### Generated, untracked
@@ -242,16 +264,16 @@ Ansible installs k3s, Cilium, Argo CD and the Secrets kept out of Git; Argo CD t
 
 - `provision/configure.yml` formats `data_disk` only when no filesystem is labelled `k3s-storage`, and fails when `data_disk` is not a SATA device.
 - To force a fresh format of the data disk, rename its label first with `sudo e2label /dev/sda old`.
-- Only the llama.cpp model folder and `/var/lib/rancher/k3s/storage/strata` are reused after a reinstall; other volumes keep their files on the data disk but are not reattached.
+- Only the llama.cpp model folder and `/var/lib/rancher/k3s/storage/polystrata` are reused after a reinstall; other volumes keep their files on the data disk but are not reattached.
 
 ### GPU and pods
 
 - Without time-slicing, one pod holds the GPU at a time.
 - Time-slicing does not isolate GPU memory; two pods share the same 8 GB.
 - A pod runs in a virtual machine only when it sets `runtimeClassName: kata-qemu-runtime-rs`; such a pod cannot use the GPU.
-- Strata fills about 7 of the 8 GB of GPU memory by design; no other GPU pod fits beside it.
-- Strata has no `/v1/completions` endpoint; code completion goes to the CPU code model.
-- Strata's default effort lives in its saved launch preset under `/var/lib/rancher/k3s/storage/strata`, not in `cluster/strata.yaml`.
+- PolyStrata fills most of the 8 GB of GPU memory by design; no other GPU pod fits beside it.
+- PolyStrata has no `/v1/completions` endpoint; code completion goes to the CPU code model.
+- Each start of `cluster/polystrata.yaml` reruns PolyStrata's `setup.sh`, which reaches GitHub and PyPI only when its engine or Python packages are missing.
 - The proxy asks for an API key on every path except `/health`, so the engines' chat pages do not open in a browser.
 - With llama.cpp holding the GPU, the first run of `provision/configure.yml`, and any change of its `--hf-repo` model, downloads the model; the playbook fails if that takes more than 30 minutes; rerun it to continue.
 

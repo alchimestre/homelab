@@ -4,7 +4,7 @@ metadata:
   name: llama-cpp
   namespace: default
 spec:
-  # 0 while Strata (strata.yaml) holds the GPU.
+  # 0 while PolyStrata (polystrata.yaml) holds the GPU.
   replicas: 0
   # Recreate: a rolling update would wait forever for the GPU the old pod still holds.
   strategy:
