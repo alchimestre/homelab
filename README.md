@@ -13,7 +13,7 @@ Infrastructure as code for a GPU server that serves Qwen4 35B on the PolyStrata 
 
 | Model | Engine | Runs on | Serves | Measured |
 |---|---|---|---|---|
-| Qwen4 35B A3B, abliterated UD-IQ2_XS GGUF | PolyStrata | RTX 3070, 8 GB; pictures on the CPU | Chat, pictures, tools and agents; 128k context, 4 requests at once | 115–137 tokens/s generated, about 1,640 tokens/s read |
+| Qwen4 35B A3B, abliterated UD-IQ2_XS GGUF | PolyStrata | RTX 3070, 8 GB; pictures on the CPU | Chat, pictures, tools and agents; 128k context, one request at a time, others wait their turn | 115–137 tokens/s generated, about 1,640 tokens/s read |
 | Qwen2.5-Coder 1.5B, Q8 | llama.cpp | CPU, 4 threads | Code completion as you type | 0.3–0.6 s per suggestion |
 
 Thinking defaults to effort `low`; send `"reasoning_effort": "none"` for answers about 5 times faster, as on a 1,700-token code review: 18 s instead of 101 s.
