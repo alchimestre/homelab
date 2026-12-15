@@ -261,6 +261,13 @@ Run on the GPU server as root, once after a fresh data disk; the `polystrata` po
 - The server must be powered off before a reinstall; a hung server needs its power button held.
 - k3s reads its network plugin flags only when it is installed; changing them on an installed server needs [Install or reinstall](#2-install-or-reinstall).
 
+### Firewall
+
+- `provision/configure.yml` enables ufw: incoming denied, outgoing and routed allowed.
+- Port 22 accepts 6 new connections per 30 seconds from one IP; further connections are rejected for 30 seconds.
+- Only `lan_cidr`, the pod network `10.42.0.0/16` and the service network `10.43.0.0/16` pass the firewall.
+- Rerun `provision/configure.yml` after changing `lan_cidr`; the rules are kept in `provision/configure.yml`.
+
 ### Storage
 
 - `provision/configure.yml` formats `data_disk` only when no filesystem is labelled `k3s-storage`, and fails when `data_disk` is not a SATA device.
