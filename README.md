@@ -264,9 +264,9 @@ Run on the GPU server as root, once after a fresh data disk; the `polystrata` po
 ### Firewall
 
 - `provision/configure.yml` enables ufw: incoming denied, outgoing and routed allowed.
-- Port 22 accepts 6 new connections per 30 seconds from one IP; further connections are rejected for 30 seconds.
-- Only `lan_cidr`, the pod network `10.42.0.0/16` and the service network `10.43.0.0/16` pass the firewall.
-- Rerun `provision/configure.yml` after changing `lan_cidr`; the rules are kept in `provision/configure.yml`.
+- SSH on port 22 is accepted from any source, limited to 6 new connections per 30 seconds from one IP; further connections are rejected for 30 seconds.
+- Every other service is accepted only from `lan_cidr`, the pod network `10.42.0.0/16` and the service network `10.43.0.0/16`.
+- Changing `lan_cidr` and rerunning `provision/configure.yml` adds the new rule and keeps the old one; delete the old rule with `sudo ufw status numbered` and `sudo ufw delete <number>`.
 
 ### Storage
 
