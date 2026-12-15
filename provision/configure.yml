@@ -5,6 +5,8 @@
     k3s_installer: /usr/local/bin/k3s-install.sh
     kubeconfig: "{{ playbook_dir }}/../kubeconfig"
     kubeconfig_mode: "0600"
+    pod_cidr: 10.42.0.0/16
+    service_cidr: 10.43.0.0/16
     gpu_ready_retries: 60
     gpu_ready_delay_seconds: 30
     argocd_sync_retries: 90
@@ -57,6 +59,41 @@
         opts: defaults,nofail
         state: mounted
       when: data_disk | length > 0
+
+    - name: Install ufw
+      ansible.builtin.apt:
+        name: ufw
+        state: present
+
+    - name: Set the default firewall policy
+      community.general.ufw:
+        policy: "{{ item.policy }}"
+        direction: "{{ item.direction }}"
+      loop:
+        - { policy: deny, direction: incoming }
+        - { policy: allow, direction: outgoing }
+        - { policy: allow, direction: routed }
+
+    - name: Rate-limit SSH
+      community.general.ufw:
+        rule: limit
+        port: "22"
+        proto: tcp
+        comment: SSH rate limit
+
+    - name: Allow traffic from the LAN and cluster networks
+      community.general.ufw:
+        rule: allow
+        from_ip: "{{ item.ip }}"
+        comment: "{{ item.comment }}"
+      loop:
+        - { ip: "{{ lan_cidr }}", comment: LAN }
+        - { ip: "{{ pod_cidr }}", comment: k3s pods }
+        - { ip: "{{ service_cidr }}", comment: k3s services }
+
+    - name: Enable ufw
+      community.general.ufw:
+        state: enabled
 
     - name: Load the kernel modules Kata Containers needs
       community.general.modprobe:

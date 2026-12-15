@@ -196,6 +196,7 @@ Run on the GPU server as root, once after a fresh data disk; the `polystrata` po
 | `install_disk` | `provision/group_vars/all.yml` | `/dev/nvme0n1` | Disk erased by every install |
 | `data_disk` | `provision/group_vars/all.yml`, or per server in `provision/inventory.yml` | `/dev/sda` | SATA disk formatted once, reused afterwards; `""` leaves every SATA disk untouched and keeps storage on the install disk |
 | `ssh_public_key_file` | `provision/group_vars/all.yml` | `$HOME/.ssh/id_ed25519.pub` | Public key authorised for `ansible_user` |
+| `lan_cidr` | `provision/group_vars/all.yml` | `192.168.1.0/24` | Network allowed through the server's ufw firewall; SSH stays rate-limited |
 | `boot_server` | `provision/group_vars/all.yml`, or per server in `provision/inventory.yml` | `localhost` | Inventory host that answers the network boot; a Linux host also needs `cache_dir`, a writable folder with 3 GB free |
 | `gpu_time_slicing` | `provision/group_vars/all.yml` | `false` | Share the GPU between pods, in as many shares as `replicas` in `cluster/gpu-operator.yaml`; rerun `provision/configure.yml` after changing it |
 | `llama_callers` | `provision/group_vars/all.yml` | `[hermes, mac, factories]` | Callers of the proxy; each gets an API key in `llama-api-keys/` and its own line in the Qwen usage dashboard, split further by the `X-Caller-Namespace` header it sends, such as `factories/agents`; rerun `provision/configure.yml` after changing it |
@@ -211,7 +212,7 @@ Run on the GPU server as root, once after a fresh data disk; the `polystrata` po
 |---|---|
 | `provision/install.yml` | Wakes the server and installs Ubuntu Server 24.04 unattended; erases the install disk |
 | `provision/usb.yml` | Builds an Ubuntu Server 24.04 ISO for a USB key that installs unattended after one confirmation; erases the install disk |
-| `provision/configure.yml` | Mounts the data disk, installs k3s without its built-in network plugin, deploys `bootstrap/`, waits for Argo CD to sync `cluster/`, checks that PolyStrata sees the GPU, saves `kubeconfig`; safe to rerun |
+| `provision/configure.yml` | Mounts the data disk, enables ufw with rate-limited SSH and the LAN and cluster networks allowed, installs k3s without its built-in network plugin, deploys `bootstrap/`, waits for Argo CD to sync `cluster/`, checks that PolyStrata sees the GPU, saves `kubeconfig`; safe to rerun |
 | `provision/group_vars/all.yml` | Settings shared by both playbooks |
 | `provision/inventory.example.yml` | Template for the untracked `provision/inventory.yml` |
 | `Brewfile` | Tools the steps above need |
