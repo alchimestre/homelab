@@ -1,12 +1,12 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 640" width="100%" role="img" aria-labelledby="title desc">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 790" width="100%" role="img" aria-labelledby="title desc">
   <title id="title">freebox-vm architecture</title>
-  <desc id="desc">image, terraform and ansible build and deploy a VM on the Freebox. The VM runs a Docker Compose stack of Traefik, Forgejo, forgejo-mirror, Hermes Agent, alchiviz and FileBrowser Quantum, with external services around it.</desc>
+  <desc id="desc">image, terraform and ansible build and deploy a VM on the Freebox. The VM runs a Docker Compose stack of Traefik, Forgejo, forgejo-mirror, Hermes Agent, alchiviz, FileBrowser Quantum, It's a Plan and music-agent, with external services around it.</desc>
   <defs>
     <marker id="arrow" markerWidth="10" markerHeight="10" refX="9" refY="5" orient="auto">
       <path d="M0,0 L10,5 L0,10 z" fill="#8a8f98"/>
     </marker>
   </defs>
-  <rect width="1200" height="640" rx="24" fill="#0b0d10"/>
+  <rect width="1200" height="790" rx="24" fill="#0b0d10"/>
   <g font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif">
     <text x="40" y="50" font-size="22" fill="#8a8f98">Build and deploy</text>
 
@@ -27,10 +27,10 @@
     <line x1="380" y1="285" x2="478" y2="285" stroke="#8a8f98" stroke-width="2" marker-end="url(#arrow)"/>
     <line x1="380" y1="445" x2="498" y2="445" stroke="#8a8f98" stroke-width="2" marker-end="url(#arrow)"/>
 
-    <rect x="480" y="40" width="680" height="500" rx="16" fill="none" stroke="#8a8f98" stroke-width="2"/>
+    <rect x="480" y="40" width="680" height="646" rx="16" fill="none" stroke="#8a8f98" stroke-width="2"/>
     <text x="500" y="76" font-size="24" font-weight="700" fill="#8a8f98">Freebox</text>
 
-    <rect x="500" y="96" width="640" height="424" rx="12" fill="#0b0d10" stroke="#2a2f36" stroke-width="2"/>
+    <rect x="500" y="96" width="640" height="570" rx="12" fill="#0b0d10" stroke="#2a2f36" stroke-width="2"/>
     <text x="520" y="130" font-size="22" fill="#f2f0eb">Arch Linux ARM VM (aarch64), Docker Compose</text>
 
     <rect x="520" y="146" width="300" height="110" rx="10" fill="#14181d" stroke="#f2f0eb" stroke-width="2"/>
@@ -63,14 +63,24 @@
     <text x="860" y="484" font-size="20" fill="#8a8f98">files.STACK_DOMAIN</text>
     <text x="860" y="506" font-size="20" fill="#8a8f98">VM folder, Freebox share</text>
 
-    <text x="480" y="572" font-size="20" fill="#8a8f98">External</text>
-    <rect x="480" y="582" width="150" height="44" rx="8" fill="#14181d" stroke="#2a2f36" stroke-width="2"/>
-    <text x="555" y="611" font-size="20" text-anchor="middle" fill="#f2f0eb">Let's Encrypt</text>
-    <rect x="653" y="582" width="150" height="44" rx="8" fill="#14181d" stroke="#2a2f36" stroke-width="2"/>
-    <text x="728" y="611" font-size="20" text-anchor="middle" fill="#f2f0eb">DuckDNS</text>
-    <rect x="826" y="582" width="150" height="44" rx="8" fill="#14181d" stroke="#2a2f36" stroke-width="2"/>
-    <text x="901" y="611" font-size="20" text-anchor="middle" fill="#f2f0eb">GitHub</text>
-    <rect x="999" y="582" width="150" height="44" rx="8" fill="#14181d" stroke="#2a2f36" stroke-width="2"/>
-    <text x="1074" y="611" font-size="20" text-anchor="middle" fill="#f2f0eb">Claude</text>
+    <rect x="520" y="536" width="300" height="110" rx="10" fill="#14181d" stroke="#2a2f36" stroke-width="2"/>
+    <text x="540" y="578" font-size="24" font-weight="700" fill="#f2f0eb">It's a Plan</text>
+    <text x="540" y="614" font-size="20" fill="#8a8f98">plan.STACK_DOMAIN</text>
+    <text x="540" y="636" font-size="20" fill="#8a8f98">Issue tracker, api at /api</text>
+
+    <rect x="840" y="536" width="300" height="110" rx="10" fill="#14181d" stroke="#2a2f36" stroke-width="2"/>
+    <text x="860" y="578" font-size="24" font-weight="700" fill="#f2f0eb">music-agent</text>
+    <text x="860" y="614" font-size="20" fill="#8a8f98">Soulseek on port 30020</text>
+    <text x="860" y="636" font-size="20" fill="#8a8f98">Playlist to Freebox share</text>
+
+    <text x="480" y="718" font-size="20" fill="#8a8f98">External</text>
+    <rect x="480" y="728" width="150" height="44" rx="8" fill="#14181d" stroke="#2a2f36" stroke-width="2"/>
+    <text x="555" y="757" font-size="20" text-anchor="middle" fill="#f2f0eb">Let's Encrypt</text>
+    <rect x="653" y="728" width="150" height="44" rx="8" fill="#14181d" stroke="#2a2f36" stroke-width="2"/>
+    <text x="728" y="757" font-size="20" text-anchor="middle" fill="#f2f0eb">DuckDNS</text>
+    <rect x="826" y="728" width="150" height="44" rx="8" fill="#14181d" stroke="#2a2f36" stroke-width="2"/>
+    <text x="901" y="757" font-size="20" text-anchor="middle" fill="#f2f0eb">GitHub</text>
+    <rect x="999" y="728" width="150" height="44" rx="8" fill="#14181d" stroke="#2a2f36" stroke-width="2"/>
+    <text x="1074" y="757" font-size="20" text-anchor="middle" fill="#f2f0eb">Claude</text>
   </g>
 </svg>
