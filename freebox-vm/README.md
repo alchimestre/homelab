@@ -15,6 +15,7 @@ Infrastructure for an Arch Linux ARM VM on a Freebox that runs one Docker Compos
 | 🏭 Factories | `https://factories.STACK_DOMAIN` | Live diagram of the software factories on the GPU server's cluster; sign in as `factories` with `FACTORIES_PASSWORD`; routed when `LLAMA_SERVER_IP` is set |
 | 📊 alchiviz | `https://viz.STACK_DOMAIN` | Built from its GitHub `main`; rebuilt within 5 minutes of a push |
 | 📁 FileBrowser Quantum | `https://files.STACK_DOMAIN` | File manager for `/opt/stack/files` and the Freebox share |
+| 📋 It's a Plan | `https://plan.STACK_DOMAIN` | Issue tracker, its api under `/api`; the first account registered becomes the instance admin |
 | 🎵 music-agent | Port 30020 (Soulseek) | Watches a Spotify playlist; downloads, normalizes and tags its tracks into the Freebox share, and shares them and `Musiques` on Soulseek. Built from the GitHub `main` of `music-agent-pi-durable` |
 
 ## How it is built
@@ -132,7 +133,7 @@ Before the first apply, enable Full Stack IP in the Freebox settings; the provid
 | `FREEBOX_ENDPOINT`, `FREEBOX_APP_ID`, `FREEBOX_TOKEN` | Freebox API address, app ID and app token; read by Terraform. Get the ID and token from the provider's `authorize` mode, then approve the app on the Freebox screen |
 | `DUCKDNS_TOKEN` | DuckDNS account token; read by the update script, never stored in Terraform state |
 | `FREEBOX_VM_HOST`, `FREEBOX_VM_SSH_KEY` | VM address and path to the SSH private key |
-| `STACK_DOMAIN` | Public DNS name, for example `example.duckdns.org`; `hermes.`, `git.`, `viz.` and `files.` must resolve too |
+| `STACK_DOMAIN` | Public DNS name, for example `example.duckdns.org`; `hermes.`, `git.`, `viz.`, `files.` and `plan.` must resolve too |
 | `terraform/terraform.tfvars` | Non-secret Terraform inputs: `ssh_public_key`, `duckdns_subdomain`, `image_server_url`, and optional `hostname`, `freebox_storage_dir`, `lan_ip`, `freebox_public_ipv4`, sizing |
 
 ### Services
@@ -149,6 +150,7 @@ Before the first apply, enable Full Stack IP in the Freebox settings; the provid
 | `SLSK_USERNAME`, `SLSK_PASSWORD` | Soulseek account |
 | `ACOUSTID_API_KEY`, `MUSICBRAINZ_CONTACT`, `DISCOGS_TOKEN` | Track identification services |
 | `SPOGO_COOKIES` | Path on this machine of spogo's cookie file, written by `spogo auth import` |
+| `ITSAPLAN_POSTGRES_PASSWORD`, `ITSAPLAN_AUTH_SECRET`, `ITSAPLAN_ENCRYPTION_KEY`, `ITSAPLAN_S3_SECRET_KEY` | It's a Plan database password, session secret, key of the stored credentials and attachment store secret; each from `openssl rand -hex 32`. A new `ITSAPLAN_ENCRYPTION_KEY` makes the stored credentials unreadable |
 
 ### Optional
 
@@ -200,7 +202,15 @@ Before the first apply, enable Full Stack IP in the Freebox settings; the provid
 ### Hermes and Claude
 
 - Hermes runs on the Claude subscription through Claude Code. `extra_usage: stop` with a 97 % reserve refuses requests near the plan limit, but one request can still cross it and bill usage credits; turn usage credits off in the Claude account settings to rule out extra charges.
-- Hermes runs one Claude Code process at a time (`max_concurrent: 1`); each one uses about 250 MB of RAM. The stack peaks near 2 GB.
+- Hermes runs one Claude Code process at a time (`max_concurrent: 1`); each one uses about 250 MB of RAM. The stack peaks near 2 GB and leans on the swap file.
+
+### It's a Plan
+
+- Registration is open until the first account exists; register it right after the first deploy, then set the registration mode to invite only in god mode under **Authentication**.
+- The release is `itsaplan_version` in `ansible/playbooks/stack.yml`; raise it and rerun `stack.yml` to upgrade. `itsaplan-migrate` dumps the database to the `stack_itsaplan-backups` volume before applying a release's migrations.
+- Data lives in the volumes `stack_itsaplan-postgres` (database) and `stack_itsaplan-rustfs` (attachments).
+- Its five running containers use about 640 MB of RAM; when memory runs out, the kernel kills music-agent first.
+- The Telegram bot service is not deployed, so Telegram account links and notifications do not work.
 
 ### music-agent
 

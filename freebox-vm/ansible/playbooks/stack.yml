@@ -1,4 +1,4 @@
-- name: Deploy Traefik, Forgejo, Hermes, alchiviz, FileBrowser and music-agent
+- name: Deploy Traefik, Forgejo, Hermes, alchiviz, FileBrowser, music-agent and It's a Plan
   hosts: freebox_vm
   vars:
     stack_dir: /opt/stack
@@ -37,6 +37,11 @@
     musicbrainz_contact: "{{ lookup('ansible.builtin.env', 'MUSICBRAINZ_CONTACT', default=Undefined) }}"
     discogs_token: "{{ lookup('ansible.builtin.env', 'DISCOGS_TOKEN', default=Undefined) }}"
     spogo_cookies: "{{ lookup('ansible.builtin.env', 'SPOGO_COOKIES', default=Undefined) }}"
+    itsaplan_version: 1.15.0
+    itsaplan_postgres_password: "{{ lookup('ansible.builtin.env', 'ITSAPLAN_POSTGRES_PASSWORD', default=Undefined) }}"
+    itsaplan_auth_secret: "{{ lookup('ansible.builtin.env', 'ITSAPLAN_AUTH_SECRET', default=Undefined) }}"
+    itsaplan_encryption_key: "{{ lookup('ansible.builtin.env', 'ITSAPLAN_ENCRYPTION_KEY', default=Undefined) }}"
+    itsaplan_s3_secret_key: "{{ lookup('ansible.builtin.env', 'ITSAPLAN_S3_SECRET_KEY', default=Undefined) }}"
     swap_size_gib: 2
     grafana_port: 3000
     # Equals argocd_http_port in provision/group_vars/all.yml.

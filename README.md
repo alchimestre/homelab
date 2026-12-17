@@ -7,7 +7,7 @@ Infrastructure as code for a GPU server that serves Qwen4 35B on the PolyStrata 
 | Part | Paths | What runs | Guide |
 |---|---|---|---|
 | 🖥️ GPU server | `provision/`, `bootstrap/`, `cluster/` | Ubuntu Server 24.04, k3s, Cilium, Argo CD, Kata Containers, cert-manager, Loki, NVIDIA GPU Operator, PolyStrata, llama.cpp | This page |
-| 📦 Freebox VM | `freebox-vm/` | Traefik, Forgejo, Hermes Agent, alchiviz, FileBrowser Quantum | [`freebox-vm/README.md`](freebox-vm/README.md) |
+| 📦 Freebox VM | `freebox-vm/` | Traefik, Forgejo, Hermes Agent, alchiviz, FileBrowser Quantum, It's a Plan | [`freebox-vm/README.md`](freebox-vm/README.md) |
 
 ## 🧠 Models
 
