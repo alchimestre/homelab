@@ -90,6 +90,7 @@
         - { ip: "{{ lan_cidr }}", comment: LAN }
         - { ip: "{{ pod_cidr }}", comment: k3s pods }
         - { ip: "{{ service_cidr }}", comment: k3s services }
+        - { ip: "{{ wireguard_cidr }}", comment: WireGuard }
 
     - name: Read the added ufw rules
       ansible.builtin.command:
@@ -105,10 +106,10 @@
         delete: true
       loop: >-
         {{ ufw_added_rules.stdout_lines
-           | select('match', "^ufw allow from [^ ]+ comment '(LAN|k3s pods|k3s services)'$")
+           | select('match', "^ufw allow from [^ ]+ comment '(LAN|k3s pods|k3s services|WireGuard)'$")
            | map('regex_findall', '^ufw allow from ([^ ]+) comment')
            | map('first')
-           | reject('in', [lan_cidr, pod_cidr, service_cidr])
+           | reject('in', [lan_cidr, pod_cidr, service_cidr, wireguard_cidr])
            | unique
            | list }}
 
