@@ -1,0 +1,97 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: litellm-config
+  namespace: default
+data:
+  config.yaml: |
+    model_list:
+      - model_name: qwen4
+        litellm_params:
+          model: openai/qwen4
+          api_base: http://llama-proxy.default.svc:8090/v1
+          api_key: os.environ/LLAMA_PROXY_API_KEY
+      - model_name: ggml-org/Qwen2.5-Coder-1.5B-Q8_0-GGUF
+        litellm_params:
+          model: openai/ggml-org/Qwen2.5-Coder-1.5B-Q8_0-GGUF
+          api_base: http://llama-proxy.default.svc:8090/v1
+          api_key: os.environ/LLAMA_PROXY_API_KEY
+    general_settings:
+      master_key: os.environ/LITELLM_MASTER_KEY
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: litellm
+  namespace: default
+spec:
+  selector:
+    matchLabels:
+      app: litellm
+  template:
+    metadata:
+      labels:
+        app: litellm
+    spec:
+      containers:
+        - name: litellm
+          image: ghcr.io/berriai/litellm:v1.116.0
+          args:
+            - --config
+            - /etc/litellm/config.yaml
+            # Reuses the certificate and key llama-proxy serves on port 8080.
+            - --ssl_certfile_path
+            - /tls/tls.crt
+            - --ssl_keyfile_path
+            - /tls/tls.key
+          env:
+            - name: LITELLM_MASTER_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: litellm-master-key
+                  key: master-key
+            - name: LLAMA_PROXY_API_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: litellm-llama-proxy-key
+                  key: api-key
+          ports:
+            - containerPort: 4000
+          readinessProbe:
+            httpGet:
+              path: /health/readiness
+              port: 4000
+              scheme: HTTPS
+          livenessProbe:
+            httpGet:
+              path: /health/liveliness
+              port: 4000
+              scheme: HTTPS
+            initialDelaySeconds: 30
+          volumeMounts:
+            - name: config
+              mountPath: /etc/litellm
+              readOnly: true
+            - name: tls
+              mountPath: /tls
+              readOnly: true
+      volumes:
+        - name: config
+          configMap:
+            name: litellm-config
+        - name: tls
+          secret:
+            secretName: llama-cpp-tls
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: litellm
+  namespace: default
+spec:
+  # LoadBalancer: k3s ServiceLB publishes the port on the server's own address.
+  type: LoadBalancer
+  selector:
+    app: litellm
+  ports:
+    - port: 4000

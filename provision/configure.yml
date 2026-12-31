@@ -16,6 +16,8 @@
     grafana_admin_password_file: "{{ playbook_dir }}/../grafana-admin-password"
     secret_length: 32
     grafana_admin_password: "{{ lookup('ansible.builtin.password', grafana_admin_password_file, length=secret_length, chars=['ascii_letters', 'digits']) }}"
+    litellm_master_key_file: "{{ playbook_dir }}/../litellm-master-key"
+    litellm_master_key: "{{ lookup('ansible.builtin.password', litellm_master_key_file, length=secret_length, chars=['ascii_letters', 'digits']) }}"
     llama_api_key_file: "{{ playbook_dir }}/../llama-api-key"
     llama_api_keys_dir: "{{ playbook_dir }}/../llama-api-keys"
     llama_tls_cert_file: "{{ playbook_dir }}/../llama-tls.crt"

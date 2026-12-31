@@ -8,4 +8,5 @@ llama-tls.key
 argocd-deploy-key
 argocd-deploy-key.pub
 grafana-admin-password
+litellm-master-key
 llama-api-keys/

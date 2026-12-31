@@ -6,7 +6,7 @@ Infrastructure as code for a GPU server that serves Qwen4 35B on the PolyStrata 
 
 | Part | Paths | What runs | Guide |
 |---|---|---|---|
-| 🖥️ GPU server | `provision/`, `bootstrap/`, `cluster/` | Ubuntu Server 24.04, k3s, Cilium, Argo CD, Kata Containers, cert-manager, Loki, NVIDIA GPU Operator, PolyStrata, llama.cpp | This page |
+| 🖥️ GPU server | `provision/`, `bootstrap/`, `cluster/` | Ubuntu Server 24.04, k3s, Cilium, Argo CD, Kata Containers, cert-manager, Loki, NVIDIA GPU Operator, PolyStrata, llama.cpp, LiteLLM | This page |
 | 📦 Freebox VM | `freebox-vm/` | Traefik, Forgejo, Hermes Agent, alchiviz, FileBrowser Quantum, It's a Plan | [`freebox-vm/README.md`](freebox-vm/README.md) |
 
 ## 🧠 Models
@@ -32,8 +32,10 @@ flowchart LR
     argocd --> proxy["llama-proxy: API keys, HTTPS on port 8080"]
     proxy --> polystrata
     proxy --> coder["llama.cpp: Qwen2.5-Coder on the CPU"]
+    litellm["LiteLLM: HTTPS on port 4000"] --> proxy
   end
   clients["Mac, editors, agents, pods"] -- "API key" --> proxy
+  clients -- "LiteLLM key" --> litellm
 ```
 
 Ansible installs k3s, Cilium, Argo CD and the Secrets kept out of Git; Argo CD then applies every file in `cluster/` on the `main` branch of GitHub, so a change to `cluster/` takes effect once it is pushed.
@@ -126,19 +128,25 @@ Run on the GPU server as root, once after a fresh data disk; the `polystrata` po
    curl --cacert llama-tls.crt https://gpu-server:8080/v1/chat/completions -H "Authorization: Bearer $(cat llama-api-keys/mac)" -H 'Content-Type: application/json' -d '{"messages":[{"role":"user","content":"Hello"}]}'
    ```
 
-4. Check that the model sits in GPU memory.
+4. Call the same model through LiteLLM.
+
+   ```sh
+   curl --cacert llama-tls.crt https://gpu-server:4000/v1/chat/completions -H "Authorization: Bearer $(cat litellm-master-key)" -H 'Content-Type: application/json' -d '{"model":"qwen4","messages":[{"role":"user","content":"Hello"}]}'
+   ```
+
+5. Check that the model sits in GPU memory.
 
    ```sh
    kubectl exec deploy/polystrata -- nvidia-smi
    ```
 
-5. Print the Grafana password of user `admin`; Grafana is at `https://grafana.STACK_DOMAIN` once the Freebox VM sets `LLAMA_SERVER_IP`, see [`freebox-vm/README.md`](freebox-vm/README.md).
+6. Print the Grafana password of user `admin`; Grafana is at `https://grafana.STACK_DOMAIN` once the Freebox VM sets `LLAMA_SERVER_IP`, see [`freebox-vm/README.md`](freebox-vm/README.md).
 
    ```sh
    cat grafana-admin-password
    ```
 
-6. Print the Argo CD password of user `admin`; Argo CD is at `https://argo.STACK_DOMAIN` under the same condition.
+7. Print the Argo CD password of user `admin`; Argo CD is at `https://argo.STACK_DOMAIN` under the same condition.
 
    ```sh
    kubectl -n argocd get secret argocd-initial-admin-secret -o jsonpath='{.data.password}' | base64 -d
@@ -150,6 +158,7 @@ Run on the GPU server as root, once after a fresh data disk; the `polystrata` po
 |---|---|---|---|
 | OpenAI-compatible chat tool on the Mac | `https://gpu-server:8080/v1` | `llama-api-keys/mac` | Any name; PolyStrata answers with Qwen4 |
 | Editor code completion, fill-in-the-middle | `https://gpu-server:8080/v1/completions` | `llama-api-keys/mac` | `ggml-org/Qwen2.5-Coder-1.5B-Q8_0-GGUF`, Qwen prompt format |
+| OpenAI-compatible tool through LiteLLM | `https://gpu-server:4000/v1` | `litellm-master-key` | `qwen4`, or `ggml-org/Qwen2.5-Coder-1.5B-Q8_0-GGUF` |
 | Pod in the cluster | `http://llama-proxy.default.svc:8090/v1` | The caller's own file in `llama-api-keys/` | Any name; send `X-Caller-Namespace` to split usage per namespace |
 
 ## 💾 Install from a USB key
@@ -199,7 +208,7 @@ Run on the GPU server as root, once after a fresh data disk; the `polystrata` po
 | `lan_cidr` | `provision/group_vars/all.yml` | `192.168.1.0/24` | Network allowed through the server's ufw firewall; SSH stays rate-limited |
 | `boot_server` | `provision/group_vars/all.yml`, or per server in `provision/inventory.yml` | `localhost` | Inventory host that answers the network boot; a Linux host also needs `cache_dir`, a writable folder with 3 GB free |
 | `gpu_time_slicing` | `provision/group_vars/all.yml` | `false` | Share the GPU between pods, in as many shares as `replicas` in `cluster/gpu-operator.yaml`; rerun `provision/configure.yml` after changing it |
-| `llama_callers` | `provision/group_vars/all.yml` | `[hermes, mac, factories]` | Callers of the proxy; each gets an API key in `llama-api-keys/` and its own line in the Qwen usage dashboard, split further by the `X-Caller-Namespace` header it sends, such as `factories/agents`; rerun `provision/configure.yml` after changing it |
+| `llama_callers` | `provision/group_vars/all.yml` | `[hermes, mac, factories, litellm]` | Callers of the proxy; each gets an API key in `llama-api-keys/` and its own line in the Qwen usage dashboard, split further by the `X-Caller-Namespace` header it sends, such as `factories/agents`; rerun `provision/configure.yml` after changing it |
 | `argocd_domain` | `provision/group_vars/all.yml`, or per server in `provision/inventory.yml` | `argocd.example.com` | Public name of Argo CD, used in the links it generates |
 | `argocd_repo_url`, `argocd_revision` | `provision/group_vars/all.yml` | `git@github.com:alchimestre/homelab.git`, `main` | Repository and branch Argo CD reads `cluster/` from |
 | `argocd_http_port` | `provision/group_vars/all.yml` | `8081` | Port of the server that publishes the Argo CD UI over HTTP; equals `argocd_port` in `freebox-vm/ansible/playbooks/stack.yml` |
@@ -239,6 +248,7 @@ Run on the GPU server as root, once after a fresh data disk; the `polystrata` po
 | `cluster/llama-coder.yaml` | Small code-completion model on the CPU, reached through the proxy by requests whose `model` is `ggml-org/Qwen2.5-Coder-1.5B-Q8_0-GGUF` |
 | `cluster/polystrata.yaml` | PolyStrata engine serving the abliterated UD-IQ2_XS GGUF of Qwen4 (`SC117/Qwen4-35B-A3B-abliterated-UD-GGUF`) with picture input, from `/var/lib/rancher/k3s/storage/polystrata`, which is filled by hand (see [Fill the PolyStrata folder](#-fill-the-polystrata-folder)), over plain HTTP inside the cluster; while it holds the GPU, `cluster/llama-cpp.yaml` has `replicas: 0` and the proxy's `BACKEND_HOST` names `polystrata-backend` |
 | `cluster/llama-proxy.yaml` | Proxy published over HTTPS on port 8080 of the server and over plain HTTP on port 8090 inside the cluster: checks the caller's API key, forwards to `BACKEND_HOST`, or to the code model for requests naming `CODER_MODEL`, and logs one JSON line per request with caller, prompt and generated tokens |
+| `cluster/litellm.yaml` | LiteLLM gateway published over HTTPS on port 4000 of the server, authenticated with `litellm-master-key`: sends requests for its configured models through `llama-proxy` |
 
 ### Generated, untracked
 
@@ -249,6 +259,7 @@ Run on the GPU server as root, once after a fresh data disk; the `polystrata` po
 | `llama-api-keys/` | One API key per entry of `llama_callers`, generated by `provision/configure.yml` |
 | `llama-tls.crt`, `llama-tls.key` | Self-signed certificate and private key of the proxy, generated by `provision/configure.yml` on its first run |
 | `grafana-admin-password` | Grafana password of user `admin`, generated by `provision/configure.yml` on its first run |
+| `litellm-master-key` | LiteLLM master key, generated by `provision/configure.yml` on its first run |
 | `argocd-deploy-key`, `argocd-deploy-key.pub` | SSH key Argo CD reads GitHub with, generated by `provision/configure.yml` on its first run; add the `.pub` file to the GitHub repository as a read-only deploy key |
 
 ## ⚠️ Limits
@@ -290,7 +301,8 @@ Run on the GPU server as root, once after a fresh data disk; the `polystrata` po
 - The certificate is valid only for the host name in `provision/inventory.yml`, for 825 days; requests to the IP address fail verification.
 - To renew the certificate, delete `llama-tls.crt` and `llama-tls.key`, rerun `provision/configure.yml`, and trust the new certificate.
 - To replace a caller's API key, delete its file in `llama-api-keys/` and rerun `provision/configure.yml`; the proxy picks the new key up within about a minute.
+- To replace the LiteLLM master key, delete `litellm-master-key` and rerun `provision/configure.yml`, then restart the `litellm` pod.
 - A change to `proxy.py` in `cluster/llama-proxy.yaml` takes effect only after `llama-proxy/code-revision` in the same file is raised.
 - Argo CD reverts any change made with `kubectl` to a resource from `cluster/`; change the file and push instead.
 - Argo CD reads GitHub only after `argocd-deploy-key.pub` is added to the repository as a deploy key; until then `provision/configure.yml` fails waiting for the sync.
-- Do not commit `kubeconfig`, `llama-api-key`, `llama-api-keys/`, `llama-tls.key`, `grafana-admin-password`, `argocd-deploy-key` or `provision/inventory.yml`.
+- Do not commit `kubeconfig`, `llama-api-key`, `llama-api-keys/`, `llama-tls.key`, `grafana-admin-password`, `litellm-master-key`, `argocd-deploy-key` or `provision/inventory.yml`.
