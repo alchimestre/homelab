@@ -167,7 +167,7 @@ spec:
         grafana.ini:
           server:
             root_url: https://grafana.alchimestre.duckdns.org
-        # Without it the chart renders a new random password on every Argo CD sync; provision/configure.yml creates the Secret.
+        # Without it the chart renders a new random password on every Argo CD sync; cluster/secrets/grafana-admin.sops.yaml supplies the Secret.
         admin:
           existingSecret: grafana-admin
         sidecar:

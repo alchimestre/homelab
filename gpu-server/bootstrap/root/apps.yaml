@@ -8,7 +8,7 @@ spec:
   source:
     repoURL: {{ argocd_repo_url }}
     targetRevision: {{ argocd_revision }}
-    path: cluster
+    path: gpu-server/cluster
   destination:
     server: https://kubernetes.default.svc
   syncPolicy:

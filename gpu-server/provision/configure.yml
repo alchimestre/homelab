@@ -179,7 +179,7 @@
       delay: "{{ argocd_sync_delay_seconds }}"
       changed_when: false
 
-    - name: Point Argo CD at cluster/ in Git
+    - name: Point Argo CD at gpu-server/cluster/ in Git
       ansible.builtin.template:
         src: "{{ playbook_dir }}/../bootstrap/root/apps.yaml"
         dest: /var/lib/rancher/k3s/server/manifests/apps.yaml
