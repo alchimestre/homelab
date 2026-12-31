@@ -113,7 +113,7 @@ services:
       - ./filebrowser:/config:ro
       - ./files:/files
       - filebrowser:/home/filebrowser/data
-      - freebox:/freebox
+      - "/${FREEBOX_SMB_SHARE:?}:/freebox"
       # Hides the folder that holds this VM's disk; deleting it destroys the VM.
       - type: tmpfs
         target: /freebox/${FREEBOX_SMB_HIDDEN_DIR:?}
@@ -151,7 +151,7 @@ services:
       - music-agent:/data
       - ./music-agent/spogo:/data/spogo
       - ./music-agent/llama-tls.crt:/etc/llama/tls.crt:ro
-      - freebox:/freebox
+      - "/${FREEBOX_SMB_SHARE:?}:/freebox"
       # Hides the folder that holds this VM's disk; deleting it destroys the VM.
       - type: tmpfs
         target: /freebox/${FREEBOX_SMB_HIDDEN_DIR:?}
@@ -299,8 +299,3 @@ volumes:
   itsaplan-postgres:
   itsaplan-rustfs:
   itsaplan-backups:
-  freebox:
-    driver_opts:
-      type: cifs
-      device: //${FREEBOX_SMB_HOST:?}/${FREEBOX_SMB_SHARE:?}
-      o: username=${FREEBOX_SMB_USER:?},password=${FREEBOX_SMB_PASSWORD:?},uid=${FILEBROWSER_UID:?},gid=${FILEBROWSER_UID:?}

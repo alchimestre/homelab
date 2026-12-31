@@ -122,7 +122,7 @@ Before the first apply, enable Full Stack IP in the Freebox settings; the provid
 | Playbook | Effect |
 |---|---|
 | `ansible/playbooks/update.yml` | `pacman -Syu`, reboot if the running kernel was replaced |
-| `ansible/playbooks/stack.yml` | Deploys `stack/` to `/opt/stack`, creates the Forgejo admin, installs the alchiviz update timer, Claude Code, the Hermes Claude subscription plugin, a 2 GiB swap file, and music-agent's spogo cookies and llama.cpp certificate |
+| `ansible/playbooks/stack.yml` | Deploys `stack/` to `/opt/stack`, mounts the Freebox share at `/<FREEBOX_SMB_SHARE>`, creates the Forgejo admin, installs the alchiviz update timer, Claude Code, the Hermes Claude subscription plugin, a 2 GiB swap file, and music-agent's spogo cookies and llama.cpp certificate |
 
 ## Configuration
 
@@ -143,7 +143,7 @@ Before the first apply, enable Full Stack IP in the Freebox settings; the provid
 | `HERMES_USER`, `HERMES_PASSWORD`, `HERMES_SESSION_SECRET` | Hermes Webapp sign-in; secret from `openssl rand -hex 32` |
 | `FORGEJO_ADMIN_USER`, `FORGEJO_ADMIN_PASSWORD`, `FORGEJO_ADMIN_EMAIL`, `FORGEJO_SECRET_KEY` | Forgejo admin account; secret from `openssl rand -hex 32` |
 | `FILEBROWSER_ADMIN_PASSWORD` | Password of the FileBrowser user `admin` |
-| `FREEBOX_SMB_SHARE`, `FREEBOX_SMB_USER`, `FREEBOX_SMB_PASSWORD` | Windows share of the Freebox that FileBrowser manages, for example `NVME`, and its login from the Freebox file-sharing settings |
+| `FREEBOX_SMB_SHARE`, `FREEBOX_SMB_USER`, `FREEBOX_SMB_PASSWORD` | Windows share of the Freebox, for example `NVME`, mounted by `stack.yml` at `/<FREEBOX_SMB_SHARE>` on the VM and bound into FileBrowser and music-agent at `/freebox`; its login comes from the Freebox file-sharing settings |
 | `FREEBOX_SMB_HIDDEN_DIR` | Folder of that share hidden from FileBrowser: the first folder of `freebox_storage_dir`, which holds the VM disk |
 | `MUSIC_AGENT_PLAYLIST` | Spotify playlist music-agent downloads, for example `spotify:playlist:<id>` |
 | `MUSIC_AGENT_HARNESS_TOKEN` | Bearer token of music-agent's status API; from `openssl rand -hex 24` |
@@ -194,9 +194,9 @@ Before the first apply, enable Full Stack IP in the Freebox settings; the provid
 
 ### FileBrowser
 
-- FileBrowser manages `/opt/stack/files`, which shares the VM disk with the system, and the Freebox share `FREEBOX_SMB_SHARE`, read-write, except `FREEBOX_SMB_HIDDEN_DIR`.
+- FileBrowser manages `/opt/stack/files`, which shares the VM disk with the system, and the Freebox share mounted at `/<FREEBOX_SMB_SHARE>`, read-write, except `FREEBOX_SMB_HIDDEN_DIR`.
 - `FREEBOX_SMB_USER` and `FREEBOX_SMB_PASSWORD` must not contain a comma, `$`, `#`, a quote or a space.
-- After changing a `FREEBOX_SMB_` variable, remove the old volume with `docker compose down filebrowser` and `docker volume rm stack_freebox` in `/opt/stack`, then rerun `stack.yml`.
+- `stack.yml` writes the share login to `/etc/freebox-smb-credentials` and its `/etc/fstab` entry; after changing a `FREEBOX_SMB_` variable, rerun `stack.yml`.
 - After changing `stack/filebrowser/config.yaml`, restart FileBrowser with `docker compose restart filebrowser` in `/opt/stack`.
 
 ### Hermes and Claude

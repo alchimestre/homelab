@@ -26,6 +26,7 @@
     freebox_smb_user: "{{ lookup('ansible.builtin.env', 'FREEBOX_SMB_USER', default=Undefined) }}"
     freebox_smb_password: "{{ lookup('ansible.builtin.env', 'FREEBOX_SMB_PASSWORD', default=Undefined) }}"
     freebox_smb_hidden_dir: "{{ lookup('ansible.builtin.env', 'FREEBOX_SMB_HIDDEN_DIR', default=Undefined) }}"
+    freebox_smb_mount: "/{{ freebox_smb_share }}"
     llama_server_ip: "{{ lookup('ansible.builtin.env', 'LLAMA_SERVER_IP') }}"
     music_agent_harness_token: "{{ lookup('ansible.builtin.env', 'MUSIC_AGENT_HARNESS_TOKEN', default=Undefined) }}"
     music_agent_playlist: "{{ lookup('ansible.builtin.env', 'MUSIC_AGENT_PLAYLIST', default=Undefined) }}"
@@ -76,9 +77,48 @@
               extra_usage_reserve_percent: 97
               max_concurrent: 1
   tasks:
-    - name: Install git, which Docker needs to build alchiviz from its repository
+    - name: Install git, cifs-utils and rsync
       community.general.pacman:
-        name: git
+        name:
+          - git
+          - cifs-utils
+          - rsync
+
+    - name: Create the Freebox share mount point
+      ansible.builtin.file:
+        path: "{{ freebox_smb_mount }}"
+        state: directory
+        mode: "0755"
+
+    - name: Write the Freebox share credentials
+      ansible.builtin.copy:
+        content: |
+          username={{ freebox_smb_user }}
+          password={{ freebox_smb_password }}
+        dest: /etc/freebox-smb-credentials
+        mode: "0600"
+      no_log: true
+
+    - name: Mount the Freebox share at boot
+      ansible.builtin.lineinfile:
+        path: /etc/fstab
+        regexp: "^//.* {{ freebox_smb_mount }} "
+        line: "//{{ ansible_default_ipv4.gateway }}/{{ freebox_smb_share }} {{ freebox_smb_mount }} cifs credentials=/etc/freebox-smb-credentials,uid={{ filebrowser_uid }},gid={{ filebrowser_uid }},file_mode=0755,dir_mode=0755,_netdev,nofail 0 0"
+      register: freebox_fstab
+
+    - name: Reload systemd after changing fstab
+      ansible.builtin.command: systemctl daemon-reload
+      when: freebox_fstab.changed
+
+    - name: Check whether the Freebox share is mounted
+      ansible.builtin.command: "mountpoint -q {{ freebox_smb_mount }}"
+      register: freebox_mount
+      changed_when: false
+      failed_when: false
+
+    - name: Mount the Freebox share
+      ansible.builtin.command: "mount {{ freebox_smb_mount }}"
+      when: freebox_mount.rc != 0
 
     - name: Create the folder FileBrowser manages
       ansible.builtin.file:
