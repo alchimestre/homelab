@@ -19,6 +19,73 @@ data:
     general_settings:
       master_key: os.environ/LITELLM_MASTER_KEY
 ---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: litellm-db
+  namespace: default
+spec:
+  accessModes:
+    - ReadWriteOnce
+  resources:
+    requests:
+      storage: 1Gi
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: litellm-db
+  namespace: default
+spec:
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app: litellm-db
+  template:
+    metadata:
+      labels:
+        app: litellm-db
+    spec:
+      containers:
+        - name: postgres
+          image: postgres:17.12-alpine
+          env:
+            - name: POSTGRES_USER
+              value: litellm
+            - name: POSTGRES_DB
+              value: litellm
+            - name: POSTGRES_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: litellm-db
+                  key: password
+            - name: PGDATA
+              value: /var/lib/postgresql/data/pgdata
+          ports:
+            - containerPort: 5432
+          readinessProbe:
+            exec:
+              command: ["pg_isready", "-U", "litellm", "-d", "litellm"]
+          volumeMounts:
+            - name: data
+              mountPath: /var/lib/postgresql/data
+      volumes:
+        - name: data
+          persistentVolumeClaim:
+            claimName: litellm-db
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: litellm-db
+  namespace: default
+spec:
+  selector:
+    app: litellm-db
+  ports:
+    - port: 5432
+---
 apiVersion: apps/v1
 kind: Deployment
 metadata:
@@ -55,6 +122,16 @@ spec:
                 secretKeyRef:
                   name: litellm-llama-proxy-key
                   key: api-key
+            - name: DATABASE_URL
+              valueFrom:
+                secretKeyRef:
+                  name: litellm-db
+                  key: database-url
+            - name: LITELLM_SALT_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: litellm-salt-key
+                  key: salt-key
           ports:
             - containerPort: 4000
           readinessProbe:

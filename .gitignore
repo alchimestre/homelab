@@ -9,4 +9,6 @@ argocd-deploy-key
 argocd-deploy-key.pub
 grafana-admin-password
 litellm-master-key
+litellm-salt-key
+litellm-db-password
 llama-api-keys/
