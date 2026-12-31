@@ -1,3 +1,17 @@
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: argocd
+---
+apiVersion: v1
+kind: Secret
+metadata:
+  name: sops-age
+  namespace: argocd
+stringData:
+  keys.txt: |
+    {{ lookup('file', sops_age_key_file) | indent(4) }}
+---
 apiVersion: helm.cattle.io/v1
 kind: HelmChart
 metadata:
@@ -16,17 +30,41 @@ spec:
       params:
         # TLS ends at the Freebox VM's Traefik.
         server.insecure: true
+      cm:
+        kustomize.buildOptions: "--enable-alpha-plugins --enable-exec"
+    repoServer:
+      env:
+        - name: SOPS_AGE_KEY_FILE
+          value: /sops-age/keys.txt
+      initContainers:
+        - name: install-ksops
+          image: viaductoss/ksops:v4.5.1
+          command: ["/usr/local/bin/ksops", "install", "--with-kustomize", "/custom-tools"]
+          volumeMounts:
+            - name: custom-tools
+              mountPath: /custom-tools
+      volumes:
+        - name: custom-tools
+          emptyDir: {}
+        - name: sops-age
+          secret:
+            secretName: sops-age
+      volumeMounts:
+        - name: custom-tools
+          mountPath: /usr/local/bin/ksops
+          subPath: ksops
+        - name: custom-tools
+          mountPath: /usr/local/bin/kustomize
+          subPath: kustomize
+        - name: sops-age
+          mountPath: /sops-age
+          readOnly: true
     server:
       service:
         # LoadBalancer: k3s ServiceLB publishes the ports on the server's own address; k3s Traefik holds 80 and 443.
         type: LoadBalancer
         servicePortHttp: {{ argocd_http_port }}
         servicePortHttps: {{ argocd_https_port }}
----
-apiVersion: v1
-kind: Namespace
-metadata:
-  name: argocd
 ---
 apiVersion: v1
 kind: Secret

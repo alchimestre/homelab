@@ -13,22 +13,7 @@
     argocd_sync_delay_seconds: 10
     llama_rollout_timeout_seconds: 1800
     argocd_deploy_key_file: "{{ playbook_dir }}/../argocd-deploy-key"
-    grafana_admin_password_file: "{{ playbook_dir }}/../grafana-admin-password"
-    secret_length: 32
-    grafana_admin_password: "{{ lookup('ansible.builtin.password', grafana_admin_password_file, length=secret_length, chars=['ascii_letters', 'digits']) }}"
-    litellm_master_key_file: "{{ playbook_dir }}/../litellm-master-key"
-    litellm_master_key: "{{ lookup('ansible.builtin.password', litellm_master_key_file, length=secret_length, chars=['ascii_letters', 'digits']) }}"
-    litellm_salt_key_file: "{{ playbook_dir }}/../litellm-salt-key"
-    litellm_salt_key: "{{ lookup('ansible.builtin.password', litellm_salt_key_file, length=secret_length, chars=['ascii_letters', 'digits']) }}"
-    litellm_db_password_file: "{{ playbook_dir }}/../litellm-db-password"
-    litellm_db_password: "{{ lookup('ansible.builtin.password', litellm_db_password_file, length=secret_length, chars=['ascii_letters', 'digits']) }}"
-    llama_api_key_file: "{{ playbook_dir }}/../llama-api-key"
-    llama_api_keys_dir: "{{ playbook_dir }}/../llama-api-keys"
-    llama_tls_cert_file: "{{ playbook_dir }}/../llama-tls.crt"
-    llama_tls_key_file: "{{ playbook_dir }}/../llama-tls.key"
-    # macOS rejects server certificates valid for more than 825 days.
-    llama_tls_valid_days: 825
-    llama_api_key: "{{ lookup('ansible.builtin.password', llama_api_key_file, length=secret_length, chars=['ascii_letters', 'digits']) }}"
+    sops_age_key_file: "{{ lookup('env', 'HOME') }}/.config/sops/age/keys.txt"
   tasks:
     - name: Look for an existing data filesystem
       ansible.builtin.command:
@@ -170,36 +155,6 @@
       delegate_to: localhost
       become: false
 
-    - name: Create the llama.cpp TLS key
-      community.crypto.openssl_privatekey:
-        path: "{{ llama_tls_key_file }}"
-        type: ECC
-        curve: secp256r1
-      delegate_to: localhost
-      become: false
-
-    - name: Describe the llama.cpp TLS certificate
-      community.crypto.openssl_csr_pipe:
-        privatekey_path: "{{ llama_tls_key_file }}"
-        common_name: "{{ inventory_hostname }}"
-        subject_alt_name: DNS:{{ inventory_hostname }}
-        extended_key_usage: serverAuth
-      register: llama_tls_request
-      changed_when: false
-      delegate_to: localhost
-      become: false
-
-    - name: Create the llama.cpp TLS certificate
-      register: llama_tls_certificate
-      community.crypto.x509_certificate:
-        path: "{{ llama_tls_cert_file }}"
-        privatekey_path: "{{ llama_tls_key_file }}"
-        csr_content: "{{ llama_tls_request.csr }}"
-        provider: selfsigned
-        selfsigned_not_after: +{{ llama_tls_valid_days }}d
-      delegate_to: localhost
-      become: false
-
     - name: Create the Argo CD deploy key
       community.crypto.openssh_keypair:
         path: "{{ argocd_deploy_key_file }}"
@@ -208,17 +163,12 @@
       delegate_to: localhost
       become: false
 
-    - name: Deploy Cilium, Argo CD and the Secrets kept out of Git
+    - name: Deploy the bootstrap manifests
       ansible.builtin.template:
         src: "{{ item }}"
         dest: /var/lib/rancher/k3s/server/manifests/{{ item | basename }}
         mode: "0600"
       loop: "{{ query('fileglob', playbook_dir ~ '/../bootstrap/*.yaml') }}"
-
-    - name: Restart llama.cpp on a new certificate
-      ansible.builtin.command:
-        cmd: k3s kubectl delete pod --selector app=llama-cpp
-      when: llama_tls_certificate is changed
 
     - name: Wait for the Argo CD Application type
       ansible.builtin.command:
@@ -282,4 +232,4 @@
 
     - name: Report the GPU
       ansible.builtin.debug:
-        msg: "PolyStrata runs on {{ llama_gpu.stdout }}; the node offers {{ schedulable_gpus.stdout }} GPU share(s); each caller's API key is in {{ llama_api_keys_dir | realpath }}"
+        msg: "PolyStrata runs on {{ llama_gpu.stdout }}; the node offers {{ schedulable_gpus.stdout }} GPU share(s)"

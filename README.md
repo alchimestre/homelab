@@ -39,7 +39,7 @@ flowchart LR
   clients -- "LiteLLM key" --> litellm
 ```
 
-Ansible installs k3s, Cilium, Argo CD and the Secrets kept out of Git; Argo CD then applies every file in `cluster/` on the `main` branch of GitHub, so a change to `cluster/` takes effect once it is pushed.
+Ansible installs k3s, Cilium, Argo CD and its bootstrap secrets: the GitHub deploy key and the age key Argo CD decrypts SOPS secrets with. Argo CD applies the resources listed in `cluster/kustomization.yaml` from the `main` branch of GitHub, including the SOPS-encrypted Secrets in `cluster/secrets/` which it decrypts with KSOPS; a change takes effect once it is pushed.
 
 ## 1. 🔧 Firmware setup (once, at the server)
 
@@ -75,7 +75,7 @@ Ansible installs k3s, Cilium, Argo CD and the Secrets kept out of Git; Argo CD t
    ansible-playbook provision/install.yml --ask-become-pass
    ```
 
-5. Configure the server and deploy the workloads; rerun it after changing a file in `cluster/`.
+5. Configure the server and deploy the workloads.
 
    ```sh
    ansible-playbook provision/configure.yml
@@ -162,6 +162,21 @@ Run on the GPU server as root, once after a fresh data disk; the `polystrata` po
 | OpenAI-compatible tool through LiteLLM | `https://gpu-server:4000/v1` | `litellm-master-key` | `qwen4`, or `ggml-org/Qwen2.5-Coder-1.5B-Q8_0-GGUF` |
 | Pod in the cluster | `http://llama-proxy.default.svc:8090/v1` | The caller's own file in `llama-api-keys/` | Any name; send `X-Caller-Namespace` to split usage per namespace |
 
+## 🔐 Secrets
+
+Kubernetes Secrets are SOPS-encrypted in `cluster/secrets/*.sops.yaml` and listed in `cluster/secrets-generator.yaml`. `provision/configure.yml` installs the age key as the `sops-age` Secret in namespace `argocd`; Argo CD decrypts the files with KSOPS on each sync.
+
+To change a secret, edit it with SOPS, then commit and push.
+
+```sh
+export SOPS_AGE_KEY_FILE="$HOME/.config/sops/age/keys.txt"
+sops edit cluster/secrets/litellm-master-key.sops.yaml
+git commit -am "Update LiteLLM master key"
+git push
+```
+
+Keep the matching local untracked file in sync when local tools use the value.
+
 ## 🔐 LiteLLM Admin UI
 
 Open `https://gpu-server:4000/ui` and sign in as `admin@gpu-server.local` with the password in `litellm-ui-admin-password`. The first sign-in asks for a new password. On a fresh database, create the user once with a password of at least 12 characters containing upper case, lower case, a digit and a symbol.
@@ -218,7 +233,7 @@ jq -n --arg password "$(cat litellm-ui-admin-password)" '{user_id:"admin", passw
 | `lan_cidr` | `provision/group_vars/all.yml` | `192.168.1.0/24` | Network allowed through the server's ufw firewall; SSH stays rate-limited |
 | `boot_server` | `provision/group_vars/all.yml`, or per server in `provision/inventory.yml` | `localhost` | Inventory host that answers the network boot; a Linux host also needs `cache_dir`, a writable folder with 3 GB free |
 | `gpu_time_slicing` | `provision/group_vars/all.yml` | `false` | Share the GPU between pods, in as many shares as `replicas` in `cluster/gpu-operator.yaml`; rerun `provision/configure.yml` after changing it |
-| `llama_callers` | `provision/group_vars/all.yml` | `[hermes, mac, factories, litellm]` | Callers of the proxy; each gets an API key in `llama-api-keys/` and its own line in the Qwen usage dashboard, split further by the `X-Caller-Namespace` header it sends, such as `factories/agents`; rerun `provision/configure.yml` after changing it |
+| `sops_age_key_file` | `provision/configure.yml` | `$HOME/.config/sops/age/keys.txt` | age private key `provision/configure.yml` installs as the `sops-age` Secret in namespace `argocd`; Argo CD decrypts `cluster/secrets/*.sops.yaml` with it |
 | `argocd_domain` | `provision/group_vars/all.yml`, or per server in `provision/inventory.yml` | `argocd.example.com` | Public name of Argo CD, used in the links it generates |
 | `argocd_repo_url`, `argocd_revision` | `provision/group_vars/all.yml` | `git@github.com:alchimestre/homelab.git`, `main` | Repository and branch Argo CD reads `cluster/` from |
 | `argocd_http_port` | `provision/group_vars/all.yml` | `8081` | Port of the server that publishes the Argo CD UI over HTTP; equals `argocd_port` in `freebox-vm/ansible/playbooks/stack.yml` |
@@ -241,14 +256,15 @@ jq -n --arg password "$(cat litellm-ui-admin-password)" '{user_id:"admin", passw
 | Path | Purpose |
 |---|---|
 | `bootstrap/cilium.yaml` | Cilium, the pod network and network policy enforcer |
-| `bootstrap/argocd.yaml` | Argo CD, its UI published over HTTP on port 8081 of the server, and the deploy key it reads GitHub with |
-| `bootstrap/secrets.yaml` | Secrets kept out of Git: proxy certificate, internal API key and the callers' API keys, Grafana admin password |
+| `bootstrap/argocd.yaml` | Argo CD, its UI published over HTTP on port 8081 of the server, the deploy key it reads GitHub with, and the KSOPS plugin with the age key it decrypts `cluster/secrets/` with |
+| `bootstrap/namespaces.yaml` | Namespace `logging`, used by Loki and Grafana |
 | `bootstrap/root/apps.yaml` | Application `cluster`, which makes Argo CD apply `cluster/` |
 
 ### Cluster, applied by Argo CD from GitHub
 
 | Path | Purpose |
 |---|---|
+| `cluster/kustomization.yaml` | Resources Argo CD applies; runs the KSOPS generator before syncing |
 | `cluster/kata.yaml` | Kata Containers; adds the `kata-qemu-runtime-rs` runtime class, which runs a pod in its own virtual machine |
 | `cluster/cert-manager.yaml` | cert-manager and its CSI driver, which issue TLS certificates to pods |
 | `cluster/logging.yaml` | Loki, Grafana Alloy and Grafana in namespace `logging`: Alloy ships the stdout of every pod outside `logging` to Loki, kept 30 days; Grafana published over HTTP on port 3000 of the server, its links pointing at `root_url` |
@@ -259,21 +275,21 @@ jq -n --arg password "$(cat litellm-ui-admin-password)" '{user_id:"admin", passw
 | `cluster/polystrata.yaml` | PolyStrata engine serving the abliterated UD-IQ2_XS GGUF of Qwen4 (`SC117/Qwen4-35B-A3B-abliterated-UD-GGUF`) with picture input, from `/var/lib/rancher/k3s/storage/polystrata`, which is filled by hand (see [Fill the PolyStrata folder](#-fill-the-polystrata-folder)), over plain HTTP inside the cluster; while it holds the GPU, `cluster/llama-cpp.yaml` has `replicas: 0` and the proxy's `BACKEND_HOST` names `polystrata-backend` |
 | `cluster/llama-proxy.yaml` | Proxy published over HTTPS on port 8080 of the server and over plain HTTP on port 8090 inside the cluster: checks the caller's API key, forwards to `BACKEND_HOST`, or to the code model for requests naming `CODER_MODEL`, and logs one JSON line per request with caller, prompt and generated tokens |
 | `cluster/litellm.yaml` | LiteLLM gateway published over HTTPS on port 4000 of the server, authenticated with `litellm-master-key`: sends requests for its configured models through `llama-proxy`; PostgreSQL stores its logs and keys on a 1 GiB volume |
+| `cluster/secrets-generator.yaml` | KSOPS generator listing every encrypted Secret file |
+| `cluster/secrets/*.sops.yaml` | SOPS-encrypted proxy certificate, API keys, caller keys, Grafana password and LiteLLM keys and database credentials |
 
-### Generated, untracked
+### Local, untracked
 
 | Path | Purpose |
 |---|---|
 | `kubeconfig` | Cluster credentials, saved by `provision/configure.yml` |
-| `llama-api-key` | Internal API key the proxy uses to reach the model servers, generated by `provision/configure.yml` on its first run |
-| `llama-api-keys/` | One API key per entry of `llama_callers`, generated by `provision/configure.yml` |
-| `llama-tls.crt`, `llama-tls.key` | Self-signed certificate and private key of the proxy, generated by `provision/configure.yml` on its first run |
-| `grafana-admin-password` | Grafana password of user `admin`, generated by `provision/configure.yml` on its first run |
-| `litellm-master-key` | LiteLLM master key, generated by `provision/configure.yml` on its first run |
-| `litellm-salt-key` | Key LiteLLM encrypts stored credentials with, generated by `provision/configure.yml` on its first run |
-| `litellm-db-password` | Password of PostgreSQL user `litellm`, generated by `provision/configure.yml` on its first run |
-| `litellm-ui-admin-password` | Password of the LiteLLM Admin UI user `admin@gpu-server.local`, kept untracked |
 | `argocd-deploy-key`, `argocd-deploy-key.pub` | SSH key Argo CD reads GitHub with, generated by `provision/configure.yml` on its first run; add the `.pub` file to the GitHub repository as a read-only deploy key |
+| `llama-api-keys/` | Plaintext caller API keys matching `callers.json` in `cluster/secrets/llama-proxy-callers.sops.yaml`, for local clients |
+| `llama-tls.crt`, `llama-tls.key` | Plaintext proxy certificate and private key matching `cluster/secrets/llama-cpp-tls.sops.yaml`, for local clients and certificate renewal |
+| `llama-api-key` | Plaintext internal API key matching `cluster/secrets/llama-cpp-api-key.sops.yaml` |
+| `grafana-admin-password` | Plaintext Grafana password of user `admin`, matching `cluster/secrets/grafana-admin.sops.yaml` |
+| `litellm-master-key`, `litellm-salt-key`, `litellm-db-password` | Plaintext copies of the LiteLLM values in `cluster/secrets/*.sops.yaml` |
+| `litellm-ui-admin-password` | Password of the LiteLLM Admin UI user `admin@gpu-server.local`, kept untracked |
 
 ## ⚠️ Limits
 
@@ -312,11 +328,12 @@ jq -n --arg password "$(cat litellm-ui-admin-password)" '{user_id:"admin", passw
 ### Certificate and keys
 
 - The certificate is valid only for the host name in `provision/inventory.yml`, for 825 days; requests to the IP address fail verification.
-- To renew the certificate, delete `llama-tls.crt` and `llama-tls.key`, rerun `provision/configure.yml`, and trust the new certificate.
-- To replace a caller's API key, delete its file in `llama-api-keys/` and rerun `provision/configure.yml`; the proxy picks the new key up within about a minute.
-- To replace the LiteLLM master key, delete `litellm-master-key` and rerun `provision/configure.yml`, then restart the `litellm` pod.
-- The LiteLLM PostgreSQL password is set only when the volume is first initialized; to change it, alter the role in PostgreSQL and then replace `litellm-db-password`.
+- `~/.config/sops/age/keys.txt` is the root key for every encrypted Secret; back it up and never commit it. Without it, Argo CD cannot decrypt `cluster/secrets/*.sops.yaml`.
+- To renew the certificate, replace `tls.crt` and `tls.key` in `cluster/secrets/llama-cpp-tls.sops.yaml` with `sops edit`, push, restart the pods that mount `llama-cpp-tls` (`litellm`, `llama-coder`, `llama-cpp`, `llama-proxy`), and trust the new certificate in the login keychain.
+- To replace a caller's API key, change its key in `callers.json` in `cluster/secrets/llama-proxy-callers.sops.yaml` with `sops edit`, push, and replace the caller's file in `llama-api-keys/`; the proxy picks the new key up within about a minute.
+- To replace the LiteLLM master key, edit `cluster/secrets/litellm-master-key.sops.yaml`, push, replace `litellm-master-key`, and restart the `litellm` pod.
+- The LiteLLM PostgreSQL password is set only when the volume is first initialized; to change it, alter the role in PostgreSQL, then update `password` and `database-url` in `cluster/secrets/litellm-db.sops.yaml` and restart the `litellm` pod.
 - A change to `proxy.py` in `cluster/llama-proxy.yaml` takes effect only after `llama-proxy/code-revision` in the same file is raised.
 - Argo CD reverts any change made with `kubectl` to a resource from `cluster/`; change the file and push instead.
 - Argo CD reads GitHub only after `argocd-deploy-key.pub` is added to the repository as a deploy key; until then `provision/configure.yml` fails waiting for the sync.
-- Do not commit `kubeconfig`, `llama-api-key`, `llama-api-keys/`, `llama-tls.key`, `grafana-admin-password`, `litellm-master-key`, `litellm-salt-key`, `litellm-db-password`, `litellm-ui-admin-password`, `argocd-deploy-key` or `provision/inventory.yml`.
+- Do not commit `kubeconfig`, `llama-api-key`, `llama-api-keys/`, `llama-tls.key`, `grafana-admin-password`, `litellm-master-key`, `litellm-salt-key`, `litellm-db-password`, `litellm-ui-admin-password`, `argocd-deploy-key`, `~/.config/sops/age/keys.txt` or `provision/inventory.yml`; only the encrypted `cluster/secrets/*.sops.yaml` files belong in Git.

@@ -1,4 +1,6 @@
+brew "age"
 brew "ansible"
 brew "dnsmasq"
 brew "kubernetes-cli"
+brew "sops"
 brew "xorriso"
