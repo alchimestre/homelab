@@ -18,6 +18,7 @@ data:
           api_key: os.environ/LLAMA_PROXY_API_KEY
     general_settings:
       master_key: os.environ/LITELLM_MASTER_KEY
+      disable_env_credential_login: true
 ---
 apiVersion: v1
 kind: PersistentVolumeClaim
@@ -99,6 +100,9 @@ spec:
     metadata:
       labels:
         app: litellm
+      annotations:
+        # Bump on every change to config.yaml: pods restart only when this template changes.
+        litellm/config-revision: "1"
     spec:
       containers:
         - name: litellm

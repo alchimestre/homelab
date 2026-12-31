@@ -11,4 +11,5 @@ grafana-admin-password
 litellm-master-key
 litellm-salt-key
 litellm-db-password
+litellm-ui-admin-password
 llama-api-keys/
